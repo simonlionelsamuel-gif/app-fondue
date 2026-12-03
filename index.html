@@ -169,6 +169,11 @@ html.edge .setup{padding-top:calc(var(--top-inset) + 20px)}
 .quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .quick button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:800;color:var(--muted)}
 .pricerow{cursor:pointer}
+.degrow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:9px 6px;text-align:left;border-radius:10px}
+.degrow:first-child{border-top:0}
+.degrow.on{background:var(--accent-soft)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.filters .chips.light{margin-left:0;margin-right:0;padding:0;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -232,7 +237,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
 const chf = n => n == null ? '—' : 'CHF ' + n.toFixed(2);
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 /* ---------- Configuration GitHub ---------- */
 const GH = { owner:'simonlionelsamuel-gif', repo:'app-fondue-data', branch:'main' };
@@ -283,7 +288,7 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
 /* ---------- Fusion : chaque fiche, chaque dégustation, chaque avis, chaque prix et chaque photo gardent leur version la plus récente ---------- */
 // Reprise des fiches de la version 1.0.0 (un seul avis et un seul prix par fiche) : identifiants fixes, pour que les deux téléphones produisent la même chose
 function migrate(f){
-  if (!f || (!f.avis && f.achats && f.degustations)) return f;
+  if (!f) return f;
   const g = {...f};
   if (!g.degustations) {
     g.degustations = {};
@@ -294,27 +299,39 @@ function migrate(f){
     if (num(f.prix)) g.achats['a0-' + f.id] = {date: f.date || '', prix: String(f.prix), magasin: f.magasin || '', at: f.createdAt || 0, by: f.createdBy || ''};
   }
   delete g.avis;
+  g.degustations = splitDegs(g.degustations);
   return g;
 }
-function mergeDegu(a, b){
-  if (!a) return b; if (!b) return a;
-  const base = (b.at||0) >= (a.at||0) ? b : a;
-  return {...base, avis: mergeMaps(a.avis, b.avis, x => x.updatedAt)};
+// Version 1.2 : une dégustation regroupait les avis de tout le monde. Désormais chacun a sa propre fiche de dégustation
+// (sa date, ses liquides, ses ajouts, ses notes). Identifiants fixes : les deux téléphones font le même découpage.
+function splitDegs(degs){
+  const out = {};
+  for (const [k, d] of Object.entries(degs || {})) {
+    if (!d) continue;
+    if (d.who) { out[k] = d; continue; }
+    const ents = Object.entries(d.avis || {});
+    if (!ents.length) { const {avis, ...rest} = d; out[k] = {...rest, who: slug(d.by || '?'), nom: d.by || ''}; continue; }
+    for (const [p, a] of ents) {
+      const t = {who: p, nom: a.nom || d.by || p, date: d.date || '', liquides: d.liquides || '', ajouts: d.ajouts || '', at: Math.max(d.at || 0, a.updatedAt || 0)};
+      CRIT.forEach(c => { if (a[c.k] != null) t[c.k] = a[c.k]; });
+      if (a.rachat != null) t.rachat = a.rachat; if (a.commentaire) t.commentaire = a.commentaire; if (d.del) t.del = true;
+      out[k + '-' + p] = t;
+    }
+  }
+  return out;
 }
 function mergeFondue(a, b){
   a = migrate(a); b = migrate(b);
   if (!a) return b; if (!b) return a;
   const base = (b.updatedAt||0) >= (a.updatedAt||0) ? b : a;
-  const degustations = {...(a.degustations||{})};
-  for (const [k, v] of Object.entries(b.degustations||{})) degustations[k] = mergeDegu(degustations[k], v);
-  return {...base, degustations, achats: mergeMaps(a.achats, b.achats, x => x.at), photos: mergeMaps(a.photos, b.photos, x => x.at)};
+  return {...base, degustations: mergeMaps(a.degustations, b.degustations, x => x.at), achats: mergeMaps(a.achats, b.achats, x => x.at), photos: mergeMaps(a.photos, b.photos, x => x.at)};
 }
 function mergeDoc(l, r={}){
   const fondues = {};
   for (const [k, v] of Object.entries(l.fondues||{})) fondues[k] = migrate(v);
   for (const [k, v] of Object.entries(r.fondues||{})) fondues[k] = mergeFondue(fondues[k], v);
   const lc = l.config || {}, rc = r.config || {};
-  return { version:2, fondues, devices: mergeMaps(l.devices, r.devices, x => x.seen), config: (rc.updatedAt||0) > (lc.updatedAt||0) ? rc : lc };
+  return { version:3, fondues, devices: mergeMaps(l.devices, r.devices, x => x.seen), config: (rc.updatedAt||0) > (lc.updatedAt||0) ? rc : lc };
 }
 
 /* ---------- Fichier synchronisé avec le dépôt privé ---------- */
@@ -386,11 +403,11 @@ function syncFile(path, empty, merge, onChange){
     } catch(e) { f.ok = false; f.schedule(15000); }
     finally { f.pushing = false; refreshStatus(); }
   };
-  f.changed = () => { f.dirty = true; f.save(); onChange(); f.schedule(); };
+  f.changed = () => { f.dirty = true; f.save(); onChange(true); f.schedule(); };
   return f;
 }
 
-const dataFile = syncFile('data/fondues.json', () => ({version:2, fondues:{}, devices:{}}), mergeDoc, () => { render(); refreshSheet(); });
+const dataFile = syncFile('data/fondues.json', () => ({version:3, fondues:{}, devices:{}}), mergeDoc, local => { render(); if (!local) refreshSheet(); });
 const D = () => dataFile.doc;
 const FILES = [dataFile];
 
@@ -502,22 +519,36 @@ function hydratePhotos(root){
 
 /* ---------- Calculs ---------- */
 const alive = () => Object.values(D().fondues||{}).filter(f => !f.deleted);
-const live = m => Object.entries(m||{}).filter(([,x]) => x && !x.del).map(([k, x]) => ({...x, k}));
+const live = m => Object.entries(m||{}).filter(([,x]) => x && !x.del).map(([k, x]) => ({...x, key: k}));
 const byDate = (a, b) => (a.date||'').localeCompare(b.date||'') || (a.at||0) - (b.at||0);
 const photosOf = f => Object.entries(f.photos||{}).filter(([,p]) => !p.del).sort((a,b) => (a[1].at||0)-(b[1].at||0)).map(([k]) => k);
 const achatsOf = f => live(f.achats).filter(a => num(a.prix)).sort(byDate);
 const lastAchat = f => { const l = achatsOf(f); return l[l.length-1] || null; };
 const per100Of = (a, f) => { const p = num(a && a.prix), g = num(a && a.poids) || num(f.poids); return p && g ? p / g * 100 : null; };
 const per100 = f => per100Of(lastAchat(f), f);
-const degusOf = f => live(f.degustations).sort(byDate);
-const allAvis = f => degusOf(f).flatMap(d => Object.entries(d.avis||{}).map(([k, a]) => ({...a, k, date: d.date, deg: d.k})));
+const degusOf = f => live(f.degustations).sort(byDate);   // une dégustation = la fiche d'une personne
+const allAvis = f => degusOf(f);
 function avisScore(a){ const v = CRIT.map(c => a[c.k]).filter(x => x >= 1); return v.length ? v.reduce((s,x)=>s+x,0) / v.length : null; }
 const mean = v => { v = v.filter(x => x != null); return v.length ? v.reduce((s,x)=>s+x,0) / v.length : null; };
-const critAvg = (f, k) => mean(allAvis(f).map(a => a[k] >= 1 ? a[k] : null));
-const score = f => mean(allAvis(f).map(avisScore));
+const ALL = () => true;
+const critAvg = (f, k, flt=ALL) => mean(degusOf(f).filter(flt).map(a => a[k] >= 1 ? a[k] : null));
+const score = (f, flt=ALL) => mean(degusOf(f).filter(flt).map(avisScore));
+/* Profil d'ingrédients : les liquides et aliments ajoutés, sans les quantités, dans l'ordre alphabétique.
+   « Vin blanc 3 dl, Kirsch » et « kirsch, vin blanc (2 dl) » donnent le même profil : « kirsch + vin blanc ». */
+function itemsOf(s){
+  return String(s || '').split(/[,;+\/\n]|\bet\b/i).map(x => keyOf(x)
+    .replace(/\(.*?\)/g, ' ').replace(/[\d.,½¼¾]+/g, ' ')
+    .replace(/\b(dl|cl|ml|l|g|kg|cs|cc|c a soupe|c a cafe|cuilleres?|gousses?|pincees?|tranches?|verres?|un peu|beaucoup|bonne|bon|une?|du|des|de la|de|d|la|le|les)\b/g, ' ')
+    .replace(/['’]/g, ' ').replace(/\s+/g, ' ').trim()
+    .split(' ').map(w => w.length > 3 ? w.replace(/(s|x)$/, '') : w).join(' ')).filter(x => x.length > 1);
+}
+const profKey = t => [...new Set([...itemsOf(t.liquides), ...itemsOf(t.ajouts)])].sort().join(' + ') || 'sans ajout';
+const profLabel = k => k === 'sans ajout' ? 'Sans ajout' : k.charAt(0).toUpperCase() + k.slice(1);
+const statFilter = () => t => (!state.fWho || t.who === state.fWho) && (!state.fProf || profKey(t) === state.fProf);
+
 const lastDate = f => { const d = degusOf(f), a = achatsOf(f); return [(d[d.length-1]||{}).date, (a[a.length-1]||{}).date].filter(Boolean).sort().pop() || ''; };
 // dernier avis de chaque personne sur « on la rachète ? »
-const rebuy = f => { const last = {}; allAvis(f).forEach(a => { if (a.rachat != null) last[a.k] = a.rachat; }); return Object.values(last); };
+const rebuy = f => { const last = {}; degusOf(f).forEach(a => { if (a.rachat != null) last[a.who] = a.rachat; }); return Object.values(last); };
 const shopOf = f => (lastAchat(f) || {}).magasin || f.magasin || '';
 const fmt1 = n => n == null ? '—' : n.toFixed(1).replace('.', ',');
 const fmtDate = (d, opt) => d ? new Date(d + 'T12:00').toLocaleDateString('fr-CH', opt || {day:'numeric', month:'long', year:'numeric'}) : 'sans date';
@@ -564,7 +595,7 @@ function render(){
 const SERIES = ['#257de0', '#f47230', '#00b894'];   // une couleur fixe par personne (ordre alphabétique), jamais selon le rang
 function people(){
   const s = new Map();
-  alive().forEach(f => allAvis(f).forEach(a => { if (!s.has(a.k)) s.set(a.k, a.nom || a.k); }));
+  alive().forEach(f => degusOf(f).forEach(t => { if (t.who && !s.has(t.who)) s.set(t.who, t.nom || t.who); }));
   if (cfg.name && !s.has(me())) s.set(me(), cfg.name);
   return [...s.entries()].sort((a,b) => a[0].localeCompare(b[0])).map(([k, nom], i) => ({k, nom, color: SERIES[i] || '#7A6A5C'}));
 }
@@ -614,12 +645,12 @@ function scatterChart(pts, title){
   return `<figure class="chart"><figcaption>${esc(title)}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${grid}${xl}<text x="${W-R}" y="${T+2}" text-anchor="end" class="axis">↖ meilleur rapport en haut à gauche</text>${marks}</svg><p class="hint">Horizontal : CHF aux 100 g. Les 3 meilleurs rapports note / prix sont nommés.</p></figure>`;
 }
 // notes d'une fondue au fil des dégustations (une courbe par personne) et prix aux 100 g au fil des achats
-function evolutionHtml(f){
-  const ppl = people(), degs = degusOf(f), ach = achatsOf(f);
+function evolutionHtml(f, flt=ALL){
+  const ppl = people(), degs = degusOf(f).filter(flt), ach = achatsOf(f);
   let out = '';
   if (degs.length >= 2) {
     out += lineChart({ title: 'Note à chaque dégustation', yMin: 1, yMax: 5, yTicks: [1,2,3,4,5], yFmt: t => t + '★',
-      series: ppl.map(p => ({ name: p.nom, color: p.color, points: degs.map(d => { const a = (d.avis||{})[p.k]; const s = a && avisScore(a); return s == null ? null : {x: dms(d.date), y: s, tip: `${p.nom} · ${fmtDate(d.date)} : ${fmt1(s)} / 5`}; }).filter(Boolean) })) });
+      series: ppl.map(p => ({ name: p.nom, color: p.color, points: degs.filter(t => t.who === p.k).map(t => { const s = avisScore(t); return s == null ? null : {x: dms(t.date), y: s, tip: `${p.nom} · ${fmtDate(t.date)} · ${profLabel(profKey(t))} : ${fmt1(s)} / 5`}; }).filter(Boolean) })) });
   }
   const pp = ach.map(a => ({a, v: per100Of(a, f)})).filter(x => x.v);
   if (pp.length >= 2) {
@@ -646,40 +677,63 @@ document.addEventListener('pointerdown', e => { const t = e.target.closest && e.
 document.addEventListener('scroll', hideTip, true);
 
 function openStats(){
-  const fs = alive(), crit = state.statCrit || 'all';
-  const val = f => crit === 'all' ? score(f) : critAvg(f, crit);
+  const fs = alive(), crit = state.statCrit || 'all', ppl = people(), flt = statFilter();
+  // profils présents (avec le nombre de dégustations), pour le filtre
+  const profs = new Map(); fs.forEach(f => degusOf(f).forEach(t => { if (avisScore(t) != null) { const k = profKey(t); profs.set(k, (profs.get(k) || 0) + 1); } }));
+  if (state.fProf && !profs.has(state.fProf)) state.fProf = '';
+  if (state.fWho && !ppl.some(p => p.k === state.fWho)) state.fWho = '';
+  const val = f => crit === 'all' ? score(f, flt) : critAvg(f, crit, flt);
   const critL = crit === 'all' ? 'Note globale' : CRIT.find(c => c.k === crit).l.replace(/ \(.*/, '');
-  const ranked = fs.map(f => ({id: f.id, label: f.nom || 'Sans nom', value: val(f), tip: `${f.nom} : ${fmt1(val(f))} / 5`})).filter(r => r.value != null).sort((a,b) => b.value - a.value);
+  const who = state.fWho ? (ppl.find(p => p.k === state.fWho) || {}).nom : 'tout le monde';
+  const scope = `${who}${state.fProf ? ' · profil « ' + profLabel(state.fProf) + ' »' : ''}`;
+  const nT = f => degusOf(f).filter(flt).filter(t => avisScore(t) != null).length;
+  const ranked = fs.map(f => ({id: f.id, label: f.nom || 'Sans nom', value: val(f), tip: `${f.nom} : ${fmt1(val(f))} / 5 (${nT(f)} dégustation${nT(f) > 1 ? 's' : ''})`})).filter(r => r.value != null).sort((a,b) => b.value - a.value);
   const cheap = fs.map(f => ({id: f.id, label: f.nom || 'Sans nom', value: per100(f), tip: ''})).filter(r => r.value != null).sort((a,b) => a.value - b.value);
-  const sc = fs.map(f => ({id: f.id, label: f.nom || 'Sans nom', x: per100(f), y: score(f)})).filter(p => p.x && p.y != null).map(p => ({...p, tip: `${p.label} : ${fmt1(p.y)} / 5 · ${chf(p.x)} /100 g`}));
-  const ppl = people();
+  const sc = fs.map(f => ({id: f.id, label: f.nom || 'Sans nom', x: per100(f), y: score(f, flt)})).filter(p => p.x && p.y != null).map(p => ({...p, tip: `${p.label} : ${fmt1(p.y)} / 5 · ${chf(p.x)} /100 g`}));
+  // comparaison des profils : moyenne de toutes les dégustations ayant ce profil (filtre personne appliqué)
+  const byProf = new Map(); fs.forEach(f => degusOf(f).filter(t => !state.fWho || t.who === state.fWho).forEach(t => { const s = avisScore(t); if (s == null) return; const k = profKey(t); const g = byProf.get(k) || {v: [], f: new Set()}; g.v.push(s); g.f.add(f.nom); byProf.set(k, g); }));
+  const profRows = [...byProf.entries()].map(([k, g]) => ({id: '', prof: k, label: profLabel(k), value: mean(g.v), tip: `${profLabel(k)} : ${fmt1(mean(g.v))} / 5 sur ${g.v.length} dégustation${g.v.length > 1 ? 's' : ''} (${[...g.f].join(', ')})`})).sort((a,b) => b.value - a.value);
   const timeline = lineChart({ title: 'Toutes les dégustations dans le temps', lines: false, yMin: 1, yMax: 5, yTicks: [1,2,3,4,5], yFmt: t => t + '★',
-    series: ppl.map(p => ({ name: p.nom, color: p.color, points: fs.flatMap(f => allAvis(f).filter(a => a.k === p.k).map(a => ({a, s: avisScore(a)})).filter(x => x.s != null).map(x => ({x: dms(x.a.date), y: x.s, tip: `${p.nom} · ${f.nom} · ${fmtDate(x.a.date)} : ${fmt1(x.s)} / 5`}))) })) });
-  const withHist = fs.filter(f => degusOf(f).length >= 2 || achatsOf(f).filter(a => per100Of(a, f)).length >= 2).sort((a,b) => keyOf(a.nom).localeCompare(keyOf(b.nom)));
+    series: ppl.filter(p => !state.fWho || p.k === state.fWho).map(p => ({ name: p.nom, color: p.color, points: fs.flatMap(f => degusOf(f).filter(flt).filter(t => t.who === p.k).map(t => ({t, s: avisScore(t)})).filter(x => x.s != null).map(x => ({x: dms(x.t.date), y: x.s, tip: `${p.nom} · ${f.nom} · ${fmtDate(x.t.date)} · ${profLabel(profKey(x.t))} : ${fmt1(x.s)} / 5`}))) })) });
+  const withHist = fs.filter(f => degusOf(f).filter(flt).length >= 2 || achatsOf(f).filter(a => per100Of(a, f)).length >= 2).sort((a,b) => keyOf(a.nom).localeCompare(keyOf(b.nom)));
   const evoId = withHist.some(f => f.id === state.statFondue) ? state.statFondue : (withHist[0] || {}).id;
   openSheet(`
     <div class="sheethead"><h2>Graphiques</h2><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
     ${fs.length ? '' : '<p class="hint">Crée et note quelques fondues pour voir les graphiques.</p>'}
+    <div class="card filters">
+      <div class="field" style="margin-top:0"><label>Personne</label></div>
+      <div class="chips light" style="margin-bottom:4px"><button class="chip" type="button" data-who="" aria-pressed="${!state.fWho}">Tout le monde (moyenne)</button>${ppl.map(p => `<button class="chip" type="button" data-who="${esc(p.k)}" aria-pressed="${state.fWho === p.k}"><i class="sw" style="background:${p.color}"></i>${esc(p.nom)}</button>`).join('')}</div>
+      <div class="field"><label for="stP">Profil d’ingrédients (liquides et ajouts)</label>
+        <select id="stP"><option value="">Tous les profils</option>${[...profs.entries()].sort((a,b) => b[1] - a[1]).map(([k, n]) => `<option value="${esc(k)}" ${state.fProf === k ? 'selected' : ''}>${esc(profLabel(k))} (${n})</option>`).join('')}</select></div>
+    </div>
     <h3>Classement</h3>
     <div class="chips light">${[{k:'all', l:'Note globale'}, ...CRIT.map(c => ({k: c.k, l: c.l.replace(/ \(.*/, '')}))].map(c => `<button class="chip" type="button" data-crit="${c.k}" aria-pressed="${crit === c.k}">${esc(c.l)}</button>`).join('')}</div>
-    ${barChart(ranked, {max: 5, fmt: v => fmt1(v) + ' / 5', title: critL + ', moyenne de tous les avis', empty: 'Aucune note pour ce critère.'})}
+    ${barChart(ranked, {max: 5, fmt: v => fmt1(v) + ' / 5', title: `${critL} · ${scope}`, empty: 'Aucune note pour ce choix.'})}
+    <h3>Profils d’ingrédients</h3>
+    ${barChart(profRows, {max: 5, fmt: v => fmt1(v) + ' / 5', title: `Note moyenne par profil · ${who}`, empty: 'Pas encore de dégustation notée.'})}
     <h3>Prix</h3>
     ${barChart(cheap, {fmt: v => chf(v), title: 'Prix aux 100 g (dernier prix connu)', empty: 'Aucun prix avec poids pour l’instant.'})}
     <h3>Rapport qualité / prix</h3>
-    ${scatterChart(sc, 'Note globale selon le prix aux 100 g')}
+    ${scatterChart(sc, `Note selon le prix aux 100 g · ${scope}`)}
     <h3>Dans le temps</h3>
-    ${timeline || '<p class="hint">Pas encore de dégustation notée.</p>'}
+    ${timeline || '<p class="hint">Pas de dégustation notée pour ce choix.</p>'}
     <h3>Évolution d’une fondue</h3>
-    ${withHist.length ? `<div class="field"><select id="stF" aria-label="Fondue">${withHist.map(f => `<option value="${esc(f.id)}" ${f.id === evoId ? 'selected' : ''}>${esc(f.nom)}</option>`).join('')}</select></div>${evolutionHtml(D().fondues[evoId])}`
+    ${withHist.length ? `<div class="field"><select id="stF" aria-label="Fondue">${withHist.map(f => `<option value="${esc(f.id)}" ${f.id === evoId ? 'selected' : ''}>${esc(f.nom)}</option>`).join('')}</select></div>${evolutionHtml(D().fondues[evoId], flt)}`
       : '<p class="hint">Apparaît dès qu’une fondue a au moins 2 dégustations ou 2 prix.</p>'}
   `, {type:'stats'});
   const sh = $('#sheet');
+  const redraw = () => { const top = sh.scrollTop; openStats(); sh.scrollTop = top; };
   sh.onclick = e => {
     if (e.target.closest('[data-close]')) return closeSheet();
-    const c = e.target.closest('[data-crit]'); if (c) { state.statCrit = c.dataset.crit; const top = sh.scrollTop; openStats(); sh.scrollTop = top; return; }
-    const b = e.target.closest('.bar[data-open]'); if (b) { hideTip(); openDetail(b.dataset.open); }
+    const c = e.target.closest('[data-crit]'); if (c) { state.statCrit = c.dataset.crit; return redraw(); }
+    const w = e.target.closest('[data-who]'); if (w) { state.fWho = w.dataset.who; return redraw(); }
+    const b = e.target.closest('.bar[data-open]'); if (b && b.dataset.open) { hideTip(); return openDetail(b.dataset.open); }
+    if (b) showTip(b);
   };
-  sh.onchange = e => { if (e.target.id === 'stF') { state.statFondue = e.target.value; const top = sh.scrollTop; openStats(); sh.scrollTop = top; } };
+  sh.onchange = e => {
+    if (e.target.id === 'stF') { state.statFondue = e.target.value; redraw(); }
+    if (e.target.id === 'stP') { state.fProf = e.target.value; redraw(); }
+  };
 }
 
 /* ---------- Panneaux ---------- */
@@ -805,61 +859,77 @@ function avisReadHtml(a){
     ${a.rachat != null ? `<div class="crit"><span>On la rachète ?</span><b>${a.rachat ? '👍 Oui' : '👎 Non'}</b></div>` : ''}
     ${a.commentaire ? `<p class="quote">« ${esc(a.commentaire)} »</p>` : ''}`;
 }
-function newDegustation(id){
-  const f = D().fondues[id]; f.degustations = f.degustations || {};
-  const k = 'd' + uid(); f.degustations[k] = {date: today(), at: Date.now(), by: cfg.name, avis: {}};
+function myTasting(f, from){
+  const k = 'd' + uid();
+  f.degustations = f.degustations || {};
+  f.degustations[k] = {who: me(), nom: cfg.name, date: today(), liquides: (from||{}).liquides || '', ajouts: (from||{}).ajouts || '', at: Date.now()};
   return k;
 }
 function openDetail(id, degSel){
   const f = D().fondues[id]; if (!f || f.deleted) return closeSheet();
   const prev = sheetView && sheetView.type === 'detail' && sheetView.id === id ? sheetView : {};
   const degs = degusOf(f);
-  let dk = degSel || prev.deg; if (!degs.some(d => d.k === dk)) dk = (degs[degs.length-1] || {}).k;
-  const deg = degs.find(d => d.k === dk);
+  let dk = degSel || prev.deg;
+  if (!degs.some(d => d.key === dk)) { const mineL = degs.filter(d => d.who === me()); dk = ((mineL[mineL.length-1] || degs[degs.length-1]) || {}).key; }
+  const deg = degs.find(d => d.key === dk), isMine = deg && deg.who === me();
   const phs = photosOf(f), p = per100(f), s = score(f), la = lastAchat(f), ach = achatsOf(f).slice().reverse();
-  const mine = deg ? (deg.avis||{})[me()] || {} : {};
-  const others = deg ? Object.entries(deg.avis||{}).filter(([k]) => k !== me()) : [];
-  const nAvis = allAvis(f).filter(a => avisScore(a) != null).length;
+  const nAvis = degs.filter(t => avisScore(t) != null).length;
+  // moyenne de tout le monde par profil d'ingrédients
+  const groups = new Map(); degs.forEach(t => { const sc = avisScore(t); if (sc == null) return; const k = profKey(t); const g = groups.get(k) || {v: [], who: new Set()}; g.v.push(sc); g.who.add(t.nom || t.who); groups.set(k, g); });
   const info = [
     ['Prix actuel', la ? chf(num(la.prix)) : '—'], ['Poids', (num(la && la.poids) || num(f.poids)) ? (num(la && la.poids) || num(f.poids)) + ' g' : '—'],
     ['Prix aux 100 g', chf(p)], ['Prix au kilo', p ? chf(p*10) : '—'],
     ['Où la trouver', shopOf(f) || '—'], ['Type', [f.type, f.format].filter(Boolean).join(' · ') || '—'],
-    ['Portions', f.portions || '—'], ['Dégustations', degs.length || '—'],
+    ['Portions', f.portions || '—'], ['Fiche créée le', f.createdAt > 1e9 ? fmtDate(new Date(f.createdAt - new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)) : '—'],
   ];
   const evo = evolutionHtml(f);
   openSheet(`
     <div class="sheethead"><div><h2>${esc(f.nom || 'Sans nom')}</h2><div class="hint">${esc(f.marque || '')}</div></div><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
     <div class="photos">${phs.map(ph => `<button class="ph" type="button" data-photo="${esc(ph)}" data-view="${esc(ph)}">Photo en cours d’envoi…</button>`).join('')}
       <label class="ph add filebtn">📷<span>Ajouter des photos</span><input type="file" accept="image/*" multiple id="dPhotos" hidden></label></div>
-    <h3>Note</h3>
+    <h3>Note (moyenne de tout le monde)</h3>
     <div class="card">
-      <div class="avg"><span class="big">${fmt1(s)}</span>${starsHtml(s)}<span class="hint">${nAvis} avis</span></div>
+      <div class="avg"><span class="big">${fmt1(s)}</span>${starsHtml(s)}<span class="hint">${nAvis} dégustation${nAvis > 1 ? 's' : ''} notée${nAvis > 1 ? 's' : ''}</span></div>
       ${CRIT.map(c => `<div class="crit"><span>${c.l}</span><span>${starsHtml(critAvg(f, c.k))}</span></div>`).join('')}
     </div>
+    ${groups.size ? `<h3>Par profil d’ingrédients</h3>
+    <div class="card">${[...groups.entries()].sort((a,b) => mean(b[1].v) - mean(a[1].v)).map(([k, g]) => `<div class="crit"><span>${esc(profLabel(k))}<br><small class="hint">${g.v.length} dégustation${g.v.length > 1 ? 's' : ''} · ${esc([...g.who].join(', '))}</small></span><span class="avg"><b class="score">${fmt1(mean(g.v))}</b></span></div>`).join('')}
+      <p class="hint" style="margin:8px 0 0">Un profil = les liquides et aliments ajoutés, sans les quantités.</p></div>` : ''}
     <h3>Infos</h3>
     <div class="info">${info.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}
       ${f.notes ? `<div class="wide"><small>Notes</small><div class="quote">${esc(f.notes)}</div></div>` : ''}</div>
 
-    <h3>Dégustations</h3>
-    <div class="chips light">${degs.map(d => `<button class="chip" type="button" data-deg="${esc(d.k)}" aria-pressed="${d.k === dk}">${esc(shortDate(d.date))}</button>`).join('')}<button class="chip add" type="button" data-newdeg>＋ Nouvelle</button></div>
-    ${deg ? `
-    <div class="card" id="myAvis">
-      <div class="field" style="margin-top:0"><label for="dDate">Date de cette dégustation</label><input id="dDate" type="date" value="${esc(deg.date||'')}"></div>
+    <h3>Dégustations (une fiche par personne)</h3>
+    <div class="card">
+      ${degs.length ? degs.slice().reverse().map(t => `<button class="degrow ${t.key === dk ? 'on' : ''}" type="button" data-deg="${esc(t.key)}"><span><b>${esc(shortDate(t.date))} · ${esc(t.nom || t.who)}</b><br><small class="hint">${esc(profLabel(profKey(t)))}</small></span><span class="score">${fmt1(avisScore(t))}</span></button>`).join('') : '<p class="hint" style="margin:0">Aucune dégustation pour l’instant.</p>'}
+      <div class="actions"><button class="btn" type="button" data-newdeg>＋ Ma dégustation</button></div>
+    </div>
+    ${deg ? (isMine ? `
+    <div class="card" id="myAvis" style="margin-top:12px">
+      <p class="who">Ma fiche (${esc(cfg.name)})</p>
+      <div class="field"><label for="dDate">Date de la dégustation</label><input id="dDate" type="date" value="${esc(deg.date||'')}"></div>
       <div class="field"><label for="dLiq">Liquides ajoutés</label><input id="dLiq" value="${esc(deg.liquides||'')}" placeholder="ex. vin blanc 3 dl, kirsch 2 cl"></div>
       <div class="quick">${LIQUIDES.map(x => `<button type="button" data-add="dLiq">${esc(x)}</button>`).join('')}</div>
       <div class="field"><label for="dAjo">Aliments ajoutés</label><input id="dAjo" value="${esc(deg.ajouts||'')}" placeholder="ex. ail, poivre, pain de campagne"></div>
       <div class="quick">${AJOUTS.map(x => `<button type="button" data-add="dAjo">${esc(x)}</button>`).join('')}</div>
-      <p class="who" style="margin-top:12px">Mon avis (${esc(cfg.name)})</p>
-      ${CRIT.map(c => `<div class="crit"><span>${c.l}</span>${rateHtml(mine[c.k] || 0, `data-crit="${c.k}"`)}</div>`).join('')}
-      <div class="crit"><span>On la rachète ?</span><div class="yn">${[['oui', true, '👍 Oui'], ['non', false, '👎 Non']].map(([k, v, l]) => `<button type="button" data-rachat="${k}" class="${mine.rachat === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      <div class="field"><label for="dCom">Mon commentaire</label><textarea id="dCom" rows="3" placeholder="Texture, goût, avec quoi on l’a mangée…">${esc(mine.commentaire || '')}</textarea></div>
-      ${others.map(([k, a]) => `<p class="who" style="margin-top:16px">Avis de ${esc(a.nom || k)}</p>${avisReadHtml(a)}`).join('')}
+      <p class="hint" id="dProf">Profil : ${esc(profLabel(profKey(deg)))}</p>
+      ${CRIT.map(c => `<div class="crit"><span>${c.l}</span>${rateHtml(deg[c.k] || 0, `data-crit="${c.k}"`)}</div>`).join('')}
+      <div class="crit"><span>On la rachète ?</span><div class="yn">${[['oui', true, '👍 Oui'], ['non', false, '👎 Non']].map(([k, v, l]) => `<button type="button" data-rachat="${k}" class="${deg.rachat === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="field"><label for="dCom">Mon commentaire</label><textarea id="dCom" rows="3" placeholder="Texture, goût, avec quoi on l’a mangée…">${esc(deg.commentaire || '')}</textarea></div>
       <div class="actions"><button class="btn ghost small" type="button" data-dupdeg>⧉ Dupliquer pour une nouvelle dégustation</button><button class="btn danger small" type="button" data-deldeg>Supprimer</button></div>
-    </div>` : `<p class="hint">Aucune dégustation. Touche « ＋ Nouvelle » pour noter cette fondue.</p>`}
+    </div>` : `
+    <div class="card" style="margin-top:12px">
+      <p class="who">Fiche de ${esc(deg.nom || deg.who)} · ${esc(fmtDate(deg.date))}</p>
+      ${deg.liquides ? `<div class="crit"><span>Liquides</span><b>${esc(deg.liquides)}</b></div>` : ''}
+      ${deg.ajouts ? `<div class="crit"><span>Ajouts</span><b>${esc(deg.ajouts)}</b></div>` : ''}
+      <div class="crit"><span>Profil</span><b>${esc(profLabel(profKey(deg)))}</b></div>
+      ${avisReadHtml(deg)}
+      <div class="actions"><button class="btn ghost small" type="button" data-dupdeg>⧉ Faire la même (copier dans ma fiche)</button></div>
+    </div>`) : ''}
 
     <h3>Prix</h3>
     <div class="card">
-      ${ach.length ? ach.map(a => `<div class="crit pricerow" data-editach="${esc(a.k)}"><span>${esc(shortDate(a.date))}${a.magasin ? ' · ' + esc(a.magasin) : ''}<br><small class="hint">${per100Of(a, f) ? esc(chf(per100Of(a, f))) + ' /100 g' : ''}${a.by ? ' · noté par ' + esc(a.by) : ''}</small></span><span><b>${esc(chf(num(a.prix)))}</b> ✏️ <button class="close small" type="button" data-delach="${esc(a.k)}" aria-label="Supprimer ce prix">✕</button></span></div>`).join('') : '<p class="hint" style="margin:0">Aucun prix pour l’instant.</p>'}
+      ${ach.length ? ach.map(a => `<div class="crit pricerow" data-editach="${esc(a.key)}"><span>${esc(shortDate(a.date))}${a.magasin ? ' · ' + esc(a.magasin) : ''}<br><small class="hint">${per100Of(a, f) ? esc(chf(per100Of(a, f))) + ' /100 g' : ''}${a.by ? ' · noté par ' + esc(a.by) : ''}</small></span><span><b>${esc(chf(num(a.prix)))}</b> ✏️ <button class="close small" type="button" data-delach="${esc(a.key)}" aria-label="Supprimer ce prix">✕</button></span></div>`).join('') : '<p class="hint" style="margin:0">Aucun prix pour l’instant.</p>'}
       <form id="aForm" class="addprice" autocomplete="off">
         <div class="row3">
           <div class="field"><label for="aPrix">Prix (CHF)</label><input id="aPrix" inputmode="decimal" placeholder="${esc(la ? la.prix : '12.90')}" required></div>
@@ -876,36 +946,31 @@ function openDetail(id, degSel){
   `, {type:'detail', id, deg: dk});
   hydratePhotos($('#sheet'));
   const sh = $('#sheet');
-  const saveAvis = patch => {
-    const cur = D().fondues[id]; const d = cur && cur.degustations && cur.degustations[dk]; if (!d) return;
-    d.avis = d.avis || {};
-    d.avis[me()] = {...(d.avis[me()] || {}), ...patch, nom: cfg.name, updatedAt: Date.now()};
-    dataFile.changed();
-  };
   let editAch = null;
-  const saveDeg = patch => { const d = D().fondues[id].degustations[dk]; Object.assign(d, patch, {at: Date.now()}); dataFile.changed(); };
-  const myAvis = () => ((((D().fondues[id] || {}).degustations || {})[dk] || {}).avis || {})[me()] || {};
+  const cur = () => (D().fondues[id].degustations || {})[dk];
+  const saveDeg = patch => { const d = cur(); if (!d || d.who !== me()) return; Object.assign(d, patch, {nom: cfg.name, at: Date.now()}); dataFile.changed(); };
+  const redraw = () => { const top = sh.scrollTop; openDetail(id, dk); $('#sheet').scrollTop = top; };
+  const showProf = () => { const el = $('#dProf'); if (el) el.textContent = 'Profil : ' + profLabel(profKey({liquides: $('#dLiq').value, ajouts: $('#dAjo').value})); };
   sh.onclick = async e => {
     if (e.target.closest('[data-close]') && !e.target.closest('[data-delach]')) return closeSheet();
     const r = e.target.closest('[data-crit] button');
-    if (r) { const k = r.parentElement.dataset.crit, v = +r.dataset.v; saveAvis({[k]: myAvis()[k] === v ? null : v}); return; }
+    if (r) { const k = r.parentElement.dataset.crit, v = +r.dataset.v; saveDeg({[k]: cur()[k] === v ? null : v}); return redraw(); }
     const y = e.target.closest('[data-rachat]');
-    if (y) { const v = y.dataset.rachat === 'oui'; saveAvis({rachat: myAvis().rachat === v ? null : v}); return; }
+    if (y) { const v = y.dataset.rachat === 'oui'; saveDeg({rachat: cur().rachat === v ? null : v}); return redraw(); }
     const dg = e.target.closest('[data-deg]'); if (dg) return openDetail(id, dg.dataset.deg);
-    if (e.target.closest('[data-newdeg]')) { const k = newDegustation(id); dataFile.changed(); toast('Nouvelle dégustation : donne ta note !'); return openDetail(id, k); }
+    if (e.target.closest('[data-newdeg]')) { const k = myTasting(D().fondues[id]); dataFile.changed(); toast('Nouvelle fiche de dégustation : donne ta note !'); return openDetail(id, k); }
     const qa = e.target.closest('[data-add]');
-    if (qa) { const inp = $('#' + qa.dataset.add); const parts = inp.value.split(',').map(x => x.trim()).filter(Boolean); if (!parts.some(x => keyOf(x).startsWith(keyOf(qa.textContent)))) parts.push(qa.textContent.toLowerCase()); inp.value = parts.join(', '); saveDeg({[inp.id === 'dLiq' ? 'liquides' : 'ajouts']: inp.value}); return; }
+    if (qa) { const inp = $('#' + qa.dataset.add); const parts = inp.value.split(',').map(x => x.trim()).filter(Boolean); if (!parts.some(x => keyOf(x).startsWith(keyOf(qa.textContent)))) parts.push(qa.textContent.toLowerCase()); inp.value = parts.join(', '); saveDeg({[inp.id === 'dLiq' ? 'liquides' : 'ajouts']: inp.value}); showProf(); return; }
     if (e.target.closest('[data-dupdeg]')) {
-      const src = D().fondues[id].degustations[dk]; const k = 'd' + uid();
-      D().fondues[id].degustations[k] = {date: today(), at: Date.now(), by: cfg.name, liquides: src.liquides || '', ajouts: src.ajouts || '', avis: {}};
-      dataFile.changed(); toast('Dégustation dupliquée (liquides et ajouts repris) : donne ta note !'); return openDetail(id, k);
+      const k = myTasting(D().fondues[id], cur());
+      dataFile.changed(); toast('Copié dans une nouvelle fiche à toi (liquides et ajouts repris) : donne ta note !'); return openDetail(id, k);
     }
     if (e.target.closest('[data-dupfiche]')) {
-      const src = D().fondues[id], nid = uid(), now = Date.now(), la2 = lastAchat(src), last = degusOf(src).pop();
+      const src = D().fondues[id], nid = uid(), now = Date.now(), la2 = lastAchat(src), mineL = degusOf(src).filter(t => t.who === me()), last = mineL[mineL.length-1] || degusOf(src).pop();
       const copy = {id: nid, nom: src.nom + ' (copie)', marque: src.marque || '', magasin: shopOf(src), type: src.type || '', format: src.format || '', poids: src.poids || '', portions: src.portions || '', notes: src.notes || '',
         createdAt: now, createdBy: cfg.name, updatedAt: now, updatedBy: cfg.name, photos: {}, achats: {}, degustations: {}};
       if (la2) copy.achats['a' + uid()] = {date: today(), prix: la2.prix, poids: la2.poids || '', magasin: la2.magasin || '', at: now, by: cfg.name};
-      const dk2 = 'd' + uid(); copy.degustations[dk2] = {date: today(), at: now, by: cfg.name, liquides: (last||{}).liquides || '', ajouts: (last||{}).ajouts || '', avis: {}};
+      myTasting(copy, last);
       D().fondues[nid] = copy; dataFile.changed(); toast('Fiche dupliquée : modifie ce qui change'); return openEdit(nid);
     }
     const ea = e.target.closest('[data-editach]');
@@ -915,7 +980,7 @@ function openDetail(id, degSel){
       $('#aBtn').textContent = 'Enregistrer ce prix'; $('#aForm').scrollIntoView({block:'center', behavior:'smooth'}); return;
     }
     if (e.target.closest('[data-deldeg]')) {
-      const d = D().fondues[id].degustations[dk]; d.del = true; d.at = Date.now(); dataFile.changed(); openDetail(id);
+      const d = cur(); d.del = true; d.at = Date.now(); dataFile.changed(); openDetail(id);
       return toast('Dégustation supprimée', () => { const d2 = D().fondues[id].degustations[dk]; d2.del = false; d2.at = Date.now(); dataFile.changed(); openDetail(id, dk); });
     }
     const da = e.target.closest('[data-delach]');
@@ -927,32 +992,34 @@ function openDetail(id, degSel){
     if (v) { const u = await photoURL(v.dataset.view); if (u) openViewer(u); return; }
     if (e.target.closest('[data-edit]')) return openEdit(id);
     if (e.target.closest('[data-delete]')) {
-      const cur = D().fondues[id]; cur.deleted = true; cur.updatedAt = Date.now(); dataFile.changed(); closeSheet();
-      toast('Fiche supprimée', () => { const c = D().fondues[id]; c.deleted = false; c.updatedAt = Date.now(); dataFile.changed(); });
+      const c = D().fondues[id]; c.deleted = true; c.updatedAt = Date.now(); dataFile.changed(); closeSheet();
+      toast('Fiche supprimée', () => { const c2 = D().fondues[id]; c2.deleted = false; c2.updatedAt = Date.now(); dataFile.changed(); });
     }
   };
   let comTimer = null;
+  const fieldOf = idf => ({dCom: 'commentaire', dLiq: 'liquides', dAjo: 'ajouts'})[idf];
   sh.oninput = e => {
-    if (e.target.id === 'dCom') { clearTimeout(comTimer); const v = e.target.value; comTimer = setTimeout(() => saveAvis({commentaire: v.trim()}), 800); }
-    if (e.target.id === 'dLiq' || e.target.id === 'dAjo') { clearTimeout(comTimer); const f2 = e.target.id === 'dLiq' ? 'liquides' : 'ajouts', v = e.target.value; comTimer = setTimeout(() => saveDeg({[f2]: v.trim()}), 800); }
+    const k = fieldOf(e.target.id); if (!k) return;
+    if (k !== 'commentaire') showProf();
+    clearTimeout(comTimer); const v = e.target.value; comTimer = setTimeout(() => saveDeg({[k]: v.trim()}), 800);
   };
   $('#aForm').onsubmit = e => {
     e.preventDefault();
     const prix = $('#aPrix').value.trim().replace(',', '.'); if (!num(prix)) { $('#aPrix').focus(); return; }
-    const cur = D().fondues[id]; cur.achats = cur.achats || {};
-    const k = editAch || ('a' + uid()), old = cur.achats[k] || {};
-    cur.achats[k] = {...old, date: $('#aDate').value || today(), prix, poids: $('#aPoids').value.trim().replace(',', '.'), magasin: $('#aMag').value.trim(), at: Date.now(), by: old.by || cfg.name};
+    const c = D().fondues[id]; c.achats = c.achats || {};
+    const k = editAch || ('a' + uid()), old = c.achats[k] || {};
+    c.achats[k] = {...old, date: $('#aDate').value || today(), prix, poids: $('#aPoids').value.trim().replace(',', '.'), magasin: $('#aMag').value.trim(), at: Date.now(), by: old.by || cfg.name};
+    delete c.achats[k].key;
     dataFile.changed(); toast(editAch ? 'Prix modifié' : 'Prix ajouté'); openDetail(id);
   };
   sh.onchange = async e => {
-    if (e.target.id === 'dCom') { clearTimeout(comTimer); saveAvis({commentaire: e.target.value.trim()}); return; }
-    if (e.target.id === 'dLiq' || e.target.id === 'dAjo') { clearTimeout(comTimer); saveDeg({[e.target.id === 'dLiq' ? 'liquides' : 'ajouts']: e.target.value.trim()}); return; }
-    if (e.target.id === 'dDate') { const d = D().fondues[id].degustations[dk]; d.date = e.target.value; d.at = Date.now(); dataFile.changed(); return; }
+    const k = fieldOf(e.target.id); if (k) { clearTimeout(comTimer); saveDeg({[k]: e.target.value.trim()}); return; }
+    if (e.target.id === 'dDate') { saveDeg({date: e.target.value}); return; }
     if (e.target.id === 'dPhotos') {
       const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
       toast(files.length > 1 ? 'Ajout des photos…' : 'Ajout de la photo…');
       for (const file of files) {
-        try { const path = await addPhoto(file, id); const cur = D().fondues[id]; cur.photos = cur.photos || {}; cur.photos[path] = {at: Date.now(), by: cfg.name}; }
+        try { const path = await addPhoto(file, id); const c = D().fondues[id]; c.photos = c.photos || {}; c.photos[path] = {at: Date.now(), by: cfg.name}; }
         catch(err) { toast('Cette image n’a pas pu être lue.'); }
       }
       dataFile.changed(); openDetail(id);
@@ -1044,7 +1111,7 @@ function openEdit(id){
       const date = $('#eDate').value || today(), mag = $('#eMag').value.trim(), prix = $('#ePrix').value.trim().replace(',', '.');
       cur.magasin = mag;
       if (num(prix)) cur.achats['a' + uid()] = {date, prix, poids: cur.poids, magasin: mag, at: now, by: cfg.name};
-      deg = 'd' + uid(); cur.degustations[deg] = {date, at: now, by: cfg.name, liquides: $('#eLiq').value.trim(), ajouts: $('#eAjo').value.trim(), avis: {}};
+      deg = 'd' + uid(); cur.degustations[deg] = {who: me(), nom: cfg.name, date, liquides: $('#eLiq').value.trim(), ajouts: $('#eAjo').value.trim(), at: now};
     }
     cur.photos = cur.photos || {};
     newPhotos.forEach((p, i) => cur.photos[p] = {at: now + i, by: cfg.name});

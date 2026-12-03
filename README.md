@@ -1,8 +1,12 @@
 # Nos fondues (app-fondue)
 
 App privée pour noter les fondues qu'on teste à deux : une fiche par produit, avec photos, prix, poids,
-prix aux 100 g, où la trouver, et des dégustations datées (liquides et aliments ajoutés, avis de chacun :
-goût, onctuosité, facilité de préparation, tenue, « on la rachète ? », commentaire).
+prix aux 100 g, où la trouver, et des dégustations datées. Chaque personne a sa propre fiche de dégustation
+(date, liquides et aliments ajoutés, goût, onctuosité, facilité de préparation, tenue, « on la rachète ? », commentaire).
+
+- **Profil d'ingrédients** : les liquides et aliments ajoutés, sans les quantités ni l'ordre
+  (« Vin blanc 3 dl, Kirsch » = « kirsch et vin blanc (2 dl) »). Les moyennes et les graphiques
+  peuvent se filtrer par personne et par profil.
 
 - Historique des prix (date, magasin) et des dégustations, écran 📈 Graphiques (classement, prix,
   rapport qualité/prix, notes dans le temps, évolution d'une fondue).
@@ -24,6 +28,7 @@ le dépôt privé `app-fondue-data`, lu et écrit par l'app avec un jeton d'acc�
 - Fichier `data/fondues.json` dans le dépôt privé, photos dans `photos/`.
 - Chaque téléphone vérifie les changements toutes les 3 s (2 téléphones ≈ 2 400 requêtes/h au plus, sous la limite GitHub de 5 000/h) quand l'app est ouverte, et dès qu'on la rouvre.
 - Fusion fiche par fiche, dégustation par dégustation, avis par avis, prix par prix et photo par photo : le plus récent gagne.
+- Les dégustations partagées de la version 1.2 sont découpées en une fiche par personne.
 - Les fiches de la version 1.0.0 (un avis et un prix par fiche) sont reprises automatiquement.
 - Hors ligne : tout est gardé sur le téléphone (fiches et photos) et envoyé au retour du réseau.
 
