@@ -10,8 +10,8 @@ prix aux 100 g, où la trouver, et des dégustations datées. Chaque personne a 
 
 - Historique des prix (date, magasin) et des dégustations, écran 📈 Graphiques (classement, prix,
   rapport qualité/prix, notes dans le temps, évolution d'une fondue).
-- Préremplissage depuis une photo de l'emballage : code-barres via Open Food Facts, puis lecture de
-  l'étiquette par Gemini si une clé gratuite est enregistrée dans ⚙ Réglages (partagée par le dépôt privé).
+- Chaque photo ajoutée est analysée automatiquement : emballage ou ticket → infos de la fiche (code-barres via Open Food Facts, puis
+  Gemini), bouteille ou verre → liquide ajouté à sa fiche de dégustation (ex. « vin blanc (Fendant du Valais 2024) »). Clé Gemini gratuite dans ⚙ Réglages, partagée par le dépôt privé.
 - Dupliquer une dégustation (liquides et ajouts repris) ou une fiche entière ; tout reste modifiable.
 
 - **Android / iPhone (web)** : https://simonlionelsamuel-gif.github.io/app-fondue/
