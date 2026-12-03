@@ -1,1 +1,36 @@
-# app-fondue
+# Nos fondues (app-fondue)
+
+App privée pour noter les fondues qu'on teste à deux : une fiche par produit, avec photos, prix, poids,
+prix aux 100 g, où la trouver, et des dégustations datées. Chaque personne a sa propre fiche de dégustation
+(date, liquides et aliments ajoutés, goût, onctuosité, facilité de préparation, tenue, « on la rachète ? », commentaire).
+
+- **Profil d'ingrédients** : les liquides et aliments ajoutés, sans les quantités ni l'ordre
+  (« Vin blanc 3 dl, Kirsch » = « kirsch et vin blanc (2 dl) »). Les moyennes et les graphiques
+  peuvent se filtrer par personne et par profil.
+
+- Historique des prix (date, magasin) et des dégustations, écran 📈 Graphiques (classement, prix,
+  rapport qualité/prix, notes dans le temps, évolution d'une fondue).
+- Préremplissage depuis une photo de l'emballage : code-barres via Open Food Facts, puis lecture de
+  l'étiquette par Gemini si une clé gratuite est enregistrée dans ⚙ Réglages (partagée par le dépôt privé).
+- Dupliquer une dégustation (liquides et ajouts repris) ou une fiche entière ; tout reste modifiable.
+
+- **Android / iPhone (web)** : https://simonlionelsamuel-gif.github.io/app-fondue/
+  - Android : ouvrir dans Chrome, menu ⋮ → « Installer l'application ».
+  - iPhone : Safari → Partager → « Sur l'écran d'accueil ».
+  - Cette version se met à jour toute seule.
+- **Android (APK, optionnel)** : publié dans les *Releases* de ce dépôt, installable et mis à jour via Obtainium.
+  Le build ne tourne que si les secrets `KS_B64` et `KS_PASS` sont définis.
+
+Ce dépôt ne contient **que le code** (il est public pour que GitHub Pages reste gratuit). Les données sont dans
+le dépôt privé `app-fondue-data`, lu et écrit par l'app avec un jeton d'accès limité à ce seul dépôt.
+
+## Synchronisation
+- Fichier `data/fondues.json` dans le dépôt privé, photos dans `photos/`.
+- Chaque téléphone vérifie les changements toutes les 3 s (2 téléphones ≈ 2 400 requêtes/h au plus, sous la limite GitHub de 5 000/h) quand l'app est ouverte, et dès qu'on la rouvre.
+- Fusion fiche par fiche, dégustation par dégustation, avis par avis, prix par prix et photo par photo : le plus récent gagne.
+- Les dégustations partagées de la version 1.2 sont découpées en une fiche par personne.
+- Les fiches de la version 1.0.0 (un avis et un prix par fiche) sont reprises automatiquement.
+- Hors ligne : tout est gardé sur le téléphone (fiches et photos) et envoyé au retour du réseau.
+
+## Publier une nouvelle version
+Changer `APP_VERSION` dans `index.html` et `CACHE` dans `sw.js`, puis pousser sur `main`.

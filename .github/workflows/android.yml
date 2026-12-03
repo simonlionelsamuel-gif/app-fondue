@@ -1,0 +1,77 @@
+name: APK Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'sw.js', 'manifest.webmanifest', 'icons/**', 'android-res/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KS_B64: ${{ secrets.KS_B64 }}
+      KS_PASS: ${{ secrets.KS_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier les secrets de signature
+        id: secrets
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "::notice::APK non construit : ajoute les secrets KS_B64 et KS_PASS (Settings > Secrets and variables > Actions)."
+            echo "skip=1" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: env.skip != '1'
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-node@v4
+        if: env.skip != '1'
+        with:
+          node-version: '20'
+
+      - name: Préparer le projet Android (Capacitor)
+        if: env.skip != '1'
+        run: |
+          mkdir -p www
+          cp -r index.html manifest.webmanifest sw.js icons www/
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7
+          npx cap init "Nos fondues" ch.nosfondues.app --web-dir www
+          npx cap add android
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          cp -r android-res/* android/app/src/main/res/
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
+          npx cap sync android
+
+      - name: Compiler
+        if: env.skip != '1'
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Signer
+        if: env.skip != '1'
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          $BT/apksigner sign --ks "$RUNNER_TEMP/release.keystore" --ks-key-alias fondues --ks-pass env:KS_PASS --key-pass env:KS_PASS --out nos-fondues.apk aligned.apk
+          $BT/apksigner verify nos-fondues.apk
+          rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Publier la version
+        if: env.skip != '1'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Nos fondues 1.0.${{ github.run_number }}
+          body: Installation et mises à jour via Obtainium.
+          files: nos-fondues.apk

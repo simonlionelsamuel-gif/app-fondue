@@ -1,0 +1,2543 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#B83A24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fondues">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>Nos fondues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --top-inset:0px; --bottom-inset:0px;
+  --bg:#FBF6EC; --surface:#FFFFFF; --ink:#2B1E16; --muted:#7A6A5C; --line:#EFE4D2;
+  --accent:#B83A24; --accent-ink:#FFFFFF; --accent-soft:#FBE7DF;
+  --cheese:#F2B632; --cheese-soft:#FFF3D1; --ok:#2E9E5B; --warn:#D9452B;
+  --h1:#D0532F; --h2:#B83A24; --h3:#8E2A1B;
+  --display:"Nunito","Avenir Next",system-ui,sans-serif; --body:"Nunito",-apple-system,"Segoe UI",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+html,body{overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.4;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cheese);outline-offset:2px}
+[hidden]{display:none!important}
+
+header{position:sticky;top:0;z-index:5;background:linear-gradient(160deg,var(--h1) 0%,var(--h2) 55%,var(--h3) 100%);color:#fff;padding:max(10px, calc(env(safe-area-inset-top) + 6px)) 16px 12px;border-radius:0 0 22px 22px;box-shadow:0 6px 20px rgba(142,42,27,.25)}
+html.edge header{padding-top:calc(var(--top-inset) + 6px)}
+.hwrap{max-width:560px;margin:0 auto;display:grid;gap:10px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-family:var(--display);font-weight:900;font-size:28px;margin:0;letter-spacing:-.01em}
+.topr{display:flex;gap:8px}
+.iconbtn{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:12px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:19px}
+.status .dot{width:12px;height:12px;border-radius:50%;background:#fff;opacity:.7;display:block}
+.status .dot.ok{background:#7CF0A8;opacity:1}
+.status .dot.warn{background:#FFD25E;opacity:1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.search{display:flex;gap:8px}
+.search input{flex:1;min-width:0;border:0;border-radius:14px;padding:11px 14px;background:#fff;color:var(--ink);font-weight:600}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.chips::-webkit-scrollbar{display:none}
+.chip{border:0;white-space:nowrap;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:800;background:rgba(255,255,255,.18);color:#fff}
+.chip[aria-pressed="true"]{background:#fff;color:var(--accent)}
+
+.wrap{max-width:560px;margin:0 auto;padding:14px 16px calc(110px + env(safe-area-inset-bottom))}
+html.edge .wrap{padding-bottom:calc(var(--bottom-inset) + 110px)}
+.count{color:var(--muted);font-weight:800;font-size:13px;margin:2px 4px 10px}
+.cards{display:grid;gap:12px}
+.card{background:var(--surface);border-radius:18px;box-shadow:0 2px 10px rgba(80,50,20,.07);padding:14px}
+.fcard{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:center;border:0;text-align:left;width:100%;background:var(--surface);border-radius:18px;box-shadow:0 2px 10px rgba(80,50,20,.07);padding:10px}
+.thumb{width:88px;height:88px;border-radius:14px;background:var(--cheese-soft) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:34px}
+.thumb.has{font-size:0}
+.fcard h3{margin:0;font-size:17px;font-weight:900;line-height:1.2}
+.sub{color:var(--muted);font-size:14px;font-weight:600;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.pill{background:var(--cheese-soft);color:#7A4E00;border-radius:999px;padding:2px 9px;font-size:13px;font-weight:800}
+.pill.red{background:var(--accent-soft);color:var(--accent)}
+.pill.ok{background:#DDF3E5;color:#1D6B3D}
+.score{font-weight:900;color:var(--accent)}
+.stars{color:var(--cheese);letter-spacing:1px;font-size:15px}
+.stars .off{color:#E4D8C4}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.ver{text-align:center;color:var(--muted);font-size:13px;font-weight:700;margin:22px 0 0}
+
+.fab{white-space:nowrap;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:6;border:0;border-radius:999px;background:var(--accent);color:#fff;font-weight:900;font-size:17px;padding:14px 22px;box-shadow:0 8px 24px rgba(142,42,27,.35)}
+html.edge .fab{bottom:calc(var(--bottom-inset) + 14px)}
+
+.btn{border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);font-weight:900;padding:12px 16px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;text-align:center}
+.btn.ghost{background:var(--accent-soft);color:var(--accent)}
+.btn.danger{background:#FCE4DE;color:var(--warn)}
+.btn.small{padding:8px 12px;font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.actions .btn{flex:1}
+.filebtn{position:relative;cursor:pointer}
+
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(43,30,22,.45);display:flex;align-items:flex-end;justify-content:center}
+html.edge .scrim{top:var(--top-inset);bottom:var(--bottom-inset)}
+.sheet{background:var(--bg);width:100%;max-width:600px;max-height:92%;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.sheet h2{font-family:var(--display);font-weight:900;font-size:24px;margin:0 0 2px;line-height:1.15}
+.sheet h3{font-size:16px;font-weight:900;margin:18px 0 8px}
+.sheethead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.close{border:0;background:var(--line);border-radius:12px;width:38px;height:38px;flex:none;font-size:18px}
+.hint{color:var(--muted);font-size:14px;font-weight:600}
+.field{display:grid;gap:4px;margin-top:10px}
+.field label{font-size:14px;font-weight:800;color:var(--muted)}
+.field input,.field select,.field textarea{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;font-weight:600;width:100%;min-width:0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.calc{margin-top:8px;font-weight:800;color:var(--accent)}
+
+.photos{display:flex;gap:8px;overflow-x:auto;margin:12px -16px 0;padding:0 16px;scrollbar-width:none}
+.photos::-webkit-scrollbar{display:none}
+.ph{flex:none;width:200px;height:150px;border-radius:14px;background:var(--cheese-soft) center/cover no-repeat;border:0;position:relative;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;font-weight:700}
+.ph.has{font-size:0}
+.ph.add{width:120px;background:var(--accent-soft);color:var(--accent);font-size:15px;font-weight:900;flex-direction:column;gap:4px}
+.ph .del{position:absolute;top:6px;right:6px;border:0;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;width:30px;height:30px;font-size:15px}
+.ph.has .del{font-size:15px}
+.info{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.info div{background:var(--surface);border-radius:14px;padding:9px 12px}
+.info small{display:block;color:var(--muted);font-weight:800;font-size:12px}
+.info b{font-size:16px}
+.info .wide{grid-column:1/-1}
+.crit{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+.crit:first-of-type{border-top:0}
+.crit span{font-weight:700}
+.rate{display:flex;gap:2px}
+.rate button{border:0;background:none;font-size:27px;line-height:1;padding:2px 3px;color:#E4D8C4}
+.rate button.on{color:var(--cheese)}
+.yn{display:flex;gap:6px}
+.yn button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-weight:800;font-size:14px}
+.yn button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.avg{display:flex;align-items:baseline;gap:8px}
+.avg .big{font-size:30px;font-weight:900;color:var(--accent)}
+.who{font-weight:900;margin:0 0 4px}
+.quote{white-space:pre-wrap;margin:8px 0 0;font-weight:600}
+.viewer{position:fixed;inset:0;z-index:30;background:#000;display:flex;align-items:center;justify-content:center}
+.viewer img{max-width:100%;max-height:100%}
+.viewer button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px}
+html.edge .viewer button{top:calc(var(--top-inset) + 12px)}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;background:var(--ink);color:#fff;border-radius:14px;padding:10px 14px;font-weight:700;display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px)}
+html.edge .toast{bottom:calc(var(--bottom-inset) + 84px)}
+.toast button{border:0;background:none;color:var(--cheese);font-weight:900}
+
+.setup{max-width:560px;margin:0 auto;padding:max(24px, calc(env(safe-area-inset-top) + 20px)) 16px 40px}
+html.edge .setup{padding-top:calc(var(--top-inset) + 20px)}
+.setup h1{color:var(--accent);font-size:32px}
+.setup .card{margin-top:14px}
+.setup ol{padding-left:20px;margin:10px 0}
+.setup li{margin:6px 0}
+.setup code{background:var(--cheese-soft);padding:1px 5px;border-radius:6px;font-size:14px;word-break:break-all}
+#suMsg{color:var(--warn);font-weight:700;min-height:1.2em}
+.qrbox{display:flex;justify-content:center;margin:12px 0}
+.qrbox canvas{width:min(260px,70vw);height:auto;image-rendering:pixelated;border-radius:12px}
+.devices{display:grid;gap:4px;font-weight:700}
+.devices .old{color:var(--warn)}
+.chips.light{margin:0 -16px 10px;flex-wrap:nowrap}
+.chips.light .chip{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(80,50,20,.08)}
+.chips.light .chip[aria-pressed="true"]{background:var(--accent);color:#fff}
+.chips.light .chip.add{background:var(--accent-soft);color:var(--accent)}
+.close.small{width:28px;height:28px;font-size:13px;vertical-align:middle;margin-left:6px}
+.addprice{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}
+.chart{margin:0 0 12px;background:var(--surface);border-radius:18px;box-shadow:0 2px 10px rgba(80,50,20,.07);padding:12px 12px 8px}
+.chart figcaption{font-weight:900;font-size:15px;margin:0 0 6px}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .axis{fill:var(--muted);font-size:11px;font-weight:700;font-family:var(--body)}
+.chart .dlab{fill:var(--ink);font-size:12px;font-weight:800;font-family:var(--body);paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;font-weight:800;margin-bottom:4px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,40%) 1fr auto;gap:8px;align-items:center;border:0;background:none;padding:2px 0;text-align:left;font-size:14px}
+.bl{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{height:12px;border-radius:0 4px 4px 0;background:transparent;display:block}
+.bf{display:block;height:100%;background:var(--accent);border-radius:0 4px 4px 0}
+.bv{font-weight:900;font-size:13px;white-space:nowrap}
+.tip{position:fixed;z-index:50;background:var(--ink);color:#fff;font-size:13px;font-weight:700;border-radius:10px;padding:6px 9px;pointer-events:none}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.quick button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:800;color:var(--muted)}
+.pricerow{cursor:pointer}
+.degrow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:9px 6px;text-align:left;border-radius:10px}
+.degrow:first-child{border-top:0}
+.degrow.on{background:var(--accent-soft)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.filters .chips.light{margin-left:0;margin-right:0;padding:0;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<section class="setup" id="setup" hidden>
+  <h1>🫕 Nos fondues</h1>
+  <p>Première ouverture sur ce téléphone. À faire une seule fois.</p>
+  <form class="card" id="setupForm" autocomplete="off">
+    <div class="field"><label for="suName">Ton prénom</label><input id="suName" placeholder="ex. Lionel" autocapitalize="words"></div>
+    <div class="field"><label for="suToken">Invitation reçue</label>
+      <textarea id="suToken" rows="3" placeholder="Colle ici le message d’invitation (ou le jeton github_pat_…)" autocapitalize="off" spellcheck="false"></textarea></div>
+    <div class="actions"><label class="btn ghost filebtn">📷 Scanner le QR code d’invitation<input type="file" accept="image/*" id="suScan" hidden></label></div>
+    <p id="suMsg" role="status"></p>
+    <button class="btn" type="submit" style="width:100%">Relier ce téléphone</button>
+  </form>
+  <details class="card">
+    <summary><b>Pas d’invitation ? Créer le jeton d’accès</b> (une seule fois, sur le premier téléphone)</summary>
+    <ol>
+      <li>Ouvre <code>github.com/settings/personal-access-tokens/new</code> dans le navigateur.</li>
+      <li><b>Token name</b> : <code>Nos fondues</code>. <b>Expiration</b> : la plus longue de la liste.</li>
+      <li><b>Repository access</b> : <i>Only select repositories</i>, puis choisis <code>app-fondue-data</code>.</li>
+      <li><b>Permissions</b> → <b>Contents</b> : <i>Read and write</i>.</li>
+      <li><b>Generate token</b>, puis colle le jeton (il commence par <code>github_pat_</code>) dans le champ ci-dessus.</li>
+    </ol>
+    <p>Ensuite, invite ton collègue depuis ⚙ Réglages → Inviter quelqu’un.</p>
+  </details>
+  <p class="hint">L’accès reste uniquement sur ce téléphone et ne donne accès qu’au dépôt privé des fondues.</p>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <div class="hwrap">
+      <div class="top">
+        <h1>🫕 Nos fondues</h1>
+        <div class="topr">
+          <button class="iconbtn status" id="status" type="button"><i class="dot"></i></button>
+          <button class="iconbtn" id="openStats" type="button" aria-label="Graphiques">📈</button>
+          <button class="iconbtn" id="openSettings" type="button" aria-label="Réglages">⚙</button>
+        </div>
+      </div>
+      <div class="search"><input id="q" type="search" placeholder="Chercher une fondue, une marque, un magasin…" autocomplete="off"></div>
+      <div class="chips" id="sorts" role="toolbar" aria-label="Trier"></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <p class="count" id="count"></p>
+    <div class="cards" id="list"></div>
+    <p class="ver" id="ver"></p>
+  </main>
+  <button class="fab" id="addBtn" type="button">＋ Nouvelle fondue</button>
+</div>
+
+<div class="scrim" id="scrim" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastUndo" type="button" hidden>Annuler</button></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const keyOf = s => String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+const slug = s => keyOf(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'x';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
+const chf = n => n == null ? '—' : 'CHF ' + n.toFixed(2);
+
+const APP_VERSION = '1.3.0';
+const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+/* ---------- Configuration GitHub ---------- */
+const GH = { owner:'simonlionelsamuel-gif', repo:'app-fondue-data', branch:'main' };
+const API_BASE = `https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/`;
+const APP_URL = `https://${GH.owner}.github.io/app-fondue/`;
+const POLL_MS = 3000;   // 2 téléphones × 1 200 requêtes/h max, sous la limite GitHub de 5 000/h
+const KEY_CFG = 'fd-config', KEY_SORT = 'fd-sort';
+
+/* Critères notés de 1 à 5 par chaque personne */
+const CRIT = [
+  {k:'gout', l:'Goût'},
+  {k:'onctuosite', l:'Onctuosité'},
+  {k:'preparation', l:'Facilité de préparation'},
+  {k:'tenue', l:'Tenue (ne tranche pas, ne fait pas de boule)'},
+];
+const TYPES = ['Moitié-moitié', 'Gruyère', 'Vacherin', 'Aux herbes / spéciale', 'Autre'];
+const LIQUIDES = ['Vin blanc', 'Kirsch', 'Bière', 'Cidre', 'Jus de citron', 'Eau', 'Bouillon'];
+const AJOUTS = ['Ail', 'Poivre', 'Muscade', 'Pain', 'Pommes de terre', 'Champignons', 'Tomates', 'Truffe'];
+const FORMATS = ['Prête à chauffer', 'Mélange à râper', 'Fromage à la coupe', 'Maison'];
+const SORTS = [
+  {k:'note', l:'⭐ Meilleures'},
+  {k:'prix', l:'💰 Moins chères /100 g'},
+  {k:'recent', l:'🕒 Récentes'},
+  {k:'nom', l:'🔤 Nom'},
+];
+
+let cfg = {token:'', name:''};
+const state = { status:'idle', q:'', sort:'note' };
+const headers = () => ({ 'Authorization':'Bearer '+cfg.token, 'Accept':'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28' });
+const enc = str => { const b = new TextEncoder().encode(str); let bin=''; for (let i=0;i<b.length;i+=8192) bin += String.fromCharCode.apply(null, b.subarray(i,i+8192)); return btoa(bin); };
+const dec = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g,'')), c => c.charCodeAt(0)));
+const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+function mergeMaps(a={}, b={}, stamp){
+  const out = {...(a||{})};
+  for (const [k,v] of Object.entries(b||{})) { const cur = out[k]; if (!cur || (stamp(v)||0) >= (stamp(cur)||0)) out[k] = v; }
+  return out;
+}
+
+/* ---------- Stockage local : IndexedDB ---------- */
+const IDB = (() => {
+  let p;
+  const db = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('fd-data', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => { p = null; rej(r.error); }; }));
+  const run = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('files', mode), rq = fn(t.objectStore('files')); t.oncomplete = () => res(rq && rq.result); t.onerror = t.onabort = () => rej(t.error); }); };
+  return { get: k => run('readonly', s => s.get(k)), set: (k, v) => run('readwrite', s => s.put(v, k)) };
+})();
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+
+/* ---------- Fusion : chaque fiche, chaque dégustation, chaque avis, chaque prix et chaque photo gardent leur version la plus récente ---------- */
+// Reprise des fiches de la version 1.0.0 (un seul avis et un seul prix par fiche) : identifiants fixes, pour que les deux téléphones produisent la même chose
+function migrate(f){
+  if (!f) return f;
+  const g = {...f};
+  if (!g.degustations) {
+    g.degustations = {};
+    if (f.avis && Object.keys(f.avis).length) g.degustations['d0-' + f.id] = {date: f.date || '', at: f.createdAt || 0, by: f.createdBy || '', avis: f.avis};
+  }
+  if (!g.achats) {
+    g.achats = {};
+    if (num(f.prix)) g.achats['a0-' + f.id] = {date: f.date || '', prix: String(f.prix), magasin: f.magasin || '', at: f.createdAt || 0, by: f.createdBy || ''};
+  }
+  delete g.avis;
+  g.degustations = splitDegs(g.degustations);
+  return g;
+}
+// Version 1.2 : une dégustation regroupait les avis de tout le monde. Désormais chacun a sa propre fiche de dégustation
+// (sa date, ses liquides, ses ajouts, ses notes). Identifiants fixes : les deux téléphones font le même découpage.
+function splitDegs(degs){
+  const out = {};
+  for (const [k, d] of Object.entries(degs || {})) {
+    if (!d) continue;
+    if (d.who) { out[k] = d; continue; }
+    const ents = Object.entries(d.avis || {});
+    if (!ents.length) { const {avis, ...rest} = d; out[k] = {...rest, who: slug(d.by || '?'), nom: d.by || ''}; continue; }
+    for (const [p, a] of ents) {
+      const t = {who: p, nom: a.nom || d.by || p, date: d.date || '', liquides: d.liquides || '', ajouts: d.ajouts || '', at: Math.max(d.at || 0, a.updatedAt || 0)};
+      CRIT.forEach(c => { if (a[c.k] != null) t[c.k] = a[c.k]; });
+      if (a.rachat != null) t.rachat = a.rachat; if (a.commentaire) t.commentaire = a.commentaire; if (d.del) t.del = true;
+      out[k + '-' + p] = t;
+    }
+  }
+  return out;
+}
+function mergeFondue(a, b){
+  a = migrate(a); b = migrate(b);
+  if (!a) return b; if (!b) return a;
+  const base = (b.updatedAt||0) >= (a.updatedAt||0) ? b : a;
+  return {...base, degustations: mergeMaps(a.degustations, b.degustations, x => x.at), achats: mergeMaps(a.achats, b.achats, x => x.at), photos: mergeMaps(a.photos, b.photos, x => x.at)};
+}
+function mergeDoc(l, r={}){
+  const fondues = {};
+  for (const [k, v] of Object.entries(l.fondues||{})) fondues[k] = migrate(v);
+  for (const [k, v] of Object.entries(r.fondues||{})) fondues[k] = mergeFondue(fondues[k], v);
+  const lc = l.config || {}, rc = r.config || {};
+  return { version:3, fondues, devices: mergeMaps(l.devices, r.devices, x => x.seen), config: (rc.updatedAt||0) > (lc.updatedAt||0) ? rc : lc };
+}
+
+/* ---------- Fichier synchronisé avec le dépôt privé ---------- */
+function syncFile(path, empty, merge, onChange){
+  const f = { path, doc: empty(), sha:null, etag:null, dirty:false, pulling:false, pushing:false, timer:null, ok:true };
+  const lsKey = 'fd-file:' + path;
+  f.save = () => { IDB.set(lsKey, {doc:f.doc, sha:f.sha, dirty:f.dirty}).catch(() => {}); };
+  f.load = () => f.loadP || (f.loadP = (async () => {
+    let d; try { d = await IDB.get(lsKey); } catch(e){}
+    if (d && d.doc) { f.doc = merge(d.doc, f.doc); if (!f.sha) f.sha = d.sha; f.dirty = f.dirty || !!d.dirty; }
+    f.loaded = true;
+  })());
+  f.pull = async () => {
+    if (!cfg.token || f.pulling) return;
+    f.pulling = true;
+    try {
+      await f.load();
+      const h = headers(); if (f.etag && !f.dirty) h['If-None-Match'] = f.etag;
+      const r = await fetch(API_BASE + path + '?ref=' + GH.branch + '&t=' + Date.now(), {headers:h, cache:'no-store'});
+      if (r.status === 304) { f.ok = true; return; }
+      if (r.status === 404) { f.sha = null; f.dirty = true; f.ok = true; f.schedule(0); return; }
+      if (r.status === 401 || r.status === 403) { setStatus('auth'); f.ok = false; return; }
+      if (!r.ok) { f.ok = false; return; }
+      f.etag = r.headers.get('ETag');
+      const j = await r.json();
+      // Au-delà de 1 Mo, GitHub ne renvoie pas le contenu : on le relit en brut. Si la lecture échoue, on n'écrit rien.
+      let remote;
+      if (j.content && j.encoding === 'base64') { try { remote = JSON.parse(dec(j.content)); } catch(e){} }
+      if (remote === undefined) {
+        const rr = await fetch(API_BASE + path + '?ref=' + GH.branch + '&t=' + Date.now(), {headers:{...headers(), 'Accept':'application/vnd.github.raw+json'}, cache:'no-store'});
+        if (rr.ok) { try { remote = JSON.parse(await rr.text()); } catch(e){} }
+      }
+      if (!remote || typeof remote !== 'object') { f.ok = false; f.etag = null; return; }
+      f.sha = j.sha;
+      const merged = merge(f.doc, remote);
+      const changedForUs = !same(merged, f.doc);
+      if (!same(merged, remote)) f.dirty = true;
+      f.doc = merged; f.save(); f.ok = true;
+      if (changedForUs) onChange();
+      noteDevice();
+      if (f.dirty) f.schedule(0);
+    } catch(e) { f.ok = false; }
+    finally { f.pulling = false; refreshStatus(); }
+  };
+  f.schedule = (delay=700) => { clearTimeout(f.timer); f.timer = setTimeout(() => f.push(), delay); refreshStatus(); };
+  f.push = async (attempt=0) => {
+    if (!cfg.token || !f.dirty) return;
+    if (!f.loaded) await f.load();
+    if (f.pushing) { f.schedule(500); return; }
+    f.pushing = true; refreshStatus();
+    try {
+      const snapshot = JSON.stringify(f.doc);
+      const body = { message: 'Mise à jour par ' + (cfg.name || 'un téléphone'), content: enc(JSON.stringify(f.doc, null, 1)), branch: GH.branch };
+      if (f.sha) body.sha = f.sha;
+      else if (!f.ok) { f.pushing = false; f.schedule(15000); return; }
+      const r = await fetch(API_BASE + path, {method:'PUT', headers:{...headers(), 'Content-Type':'application/json'}, body: JSON.stringify(body)});
+      if (r.status === 409 || r.status === 422) {
+        f.pushing = false; f.etag = null;
+        if (attempt < 3) { await f.pull(); return f.push(attempt+1); }
+        f.ok = false; return;
+      }
+      if (r.status === 401 || r.status === 403) { setStatus('auth'); f.ok = false; return; }
+      if (!r.ok) { f.ok = false; f.schedule(15000); return; }
+      const j = await r.json();
+      f.sha = j.content && j.content.sha; f.etag = null; f.ok = true;
+      if (JSON.stringify(f.doc) === snapshot) f.dirty = false;
+      f.save();
+      if (f.dirty) f.schedule(300);
+    } catch(e) { f.ok = false; f.schedule(15000); }
+    finally { f.pushing = false; refreshStatus(); }
+  };
+  f.changed = () => { f.dirty = true; f.save(); onChange(true); f.schedule(); };
+  return f;
+}
+
+const dataFile = syncFile('data/fondues.json', () => ({version:3, fondues:{}, devices:{}}), mergeDoc, local => { render(); if (!local) refreshSheet(); });
+const D = () => dataFile.doc;
+const FILES = [dataFile];
+
+const cmpVer = (a,b) => { const pa = String(a||'0').split('.').map(Number), pb = String(b||'0').split('.').map(Number); for (let i=0;i<3;i++){ if ((pa[i]||0) !== (pb[i]||0)) return (pa[i]||0) - (pb[i]||0); } return 0; };
+function noteDevice(){
+  if (!cfg.name || !cfg.token) return;
+  const d = D().devices = D().devices || {}; const k = slug(cfg.name) + (IS_APK ? '-apk' : '');
+  const cur = d[k];
+  if (!cur || cur.app !== APP_VERSION || Date.now() - (cur.seen||0) > 7*864e5) { d[k] = {name: cfg.name + (IS_APK ? ' (Android)' : ''), app: APP_VERSION, seen: Date.now()}; dataFile.changed(); }
+}
+function devicesHtml(){
+  const list = Object.values(D().devices||{}).sort((a,b) => (b.seen||0)-(a.seen||0));
+  if (!list.length) return '<span class="hint">Aucun pour l’instant.</span>';
+  const newest = list.reduce((m, d) => cmpVer(d.app, m) > 0 ? d.app : m, APP_VERSION);
+  return list.map(d => `<span class="${cmpVer(d.app, newest) < 0 ? 'old' : ''}">📱 ${esc(d.name)} : version ${esc(d.app)}${cmpVer(d.app, newest) < 0 ? ' (pas à jour)' : ''}</span>`).join('');
+}
+
+/* ---------- État de la synchro ---------- */
+function setStatus(s){ if (state.status !== s) { state.status = s; renderStatus(); } }
+function refreshStatus(){
+  if (state.status === 'auth') return renderStatus();
+  const busy = FILES.some(f => f.dirty || f.pushing) || pendingCount > 0;
+  const ok = FILES.every(f => f.ok);
+  setStatus(!ok ? 'offline' : busy ? 'saving' : 'ok');
+}
+function renderStatus(){
+  const map = { idle:['','Connexion…'], ok:['ok','Synchronisé'], saving:['','Envoi…'], offline:['warn','Hors ligne : tout est gardé sur le téléphone'], auth:['warn','Jeton refusé : touche pour le changer'] };
+  const [cls, txt] = map[state.status] || map.idle;
+  $('#status').innerHTML = `<i class="dot ${cls}"></i><span class="sr">${txt}</span>`; $('#status').setAttribute('aria-label', txt); $('#status').title = txt;
+}
+let pollTimer = null;
+function pullAll(){ FILES.forEach(f => f.pull()); flushPhotos(); }
+function startPolling(){ clearInterval(pollTimer); pollTimer = setInterval(() => { if (document.visibilityState === 'visible') pullAll(); }, POLL_MS); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cfg.token) pullAll(); });
+window.addEventListener('online', () => { pullAll(); FILES.forEach(f => f.dirty && f.schedule(0)); });
+
+/* ---------- Photos : réduites sur le téléphone, gardées hors ligne, envoyées dès que possible ---------- */
+const PHOTO_CACHE = 'fd-photos', PENDING_KEY = 'fd-pending-photos';
+const photoUrls = new Map();
+let pendingCount = 0, flushing = false;
+function shrink(file, max=1280, quality=0.82){
+  return new Promise((res, rej) => {
+    const img = new Image(); const u = URL.createObjectURL(file);
+    img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width*s); c.height = Math.round(img.height*s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('image')), 'image/jpeg', quality); };
+    img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('image')); };
+    img.src = u;
+  });
+}
+async function photoURL(path){
+  if (!path) return null;
+  if (photoUrls.has(path)) return photoUrls.get(path);
+  let blob = null;
+  try { const c = await caches.open(PHOTO_CACHE); const hit = await c.match('/' + path); if (hit) blob = await hit.blob(); } catch(e){}
+  if (!blob) {
+    if (!cfg.token) return null;
+    try {
+      const r = await fetch(API_BASE + path + '?ref=' + GH.branch, {headers:{...headers(), 'Accept':'application/vnd.github.raw'}, cache:'no-store'});
+      if (!r.ok) return null;
+      blob = await r.blob();
+      try { const c = await caches.open(PHOTO_CACHE); await c.put('/' + path, new Response(blob)); } catch(e){}
+    } catch(e) { return null; }
+  }
+  const url = URL.createObjectURL(blob); photoUrls.set(path, url); return url;
+}
+async function addPhoto(file, id){
+  const blob = await shrink(file);
+  const path = `photos/${id}-${uid()}.jpg`;
+  try { const c = await caches.open(PHOTO_CACHE); await c.put('/' + path, new Response(blob)); } catch(e){}
+  photoUrls.set(path, URL.createObjectURL(blob));
+  const list = (await IDB.get(PENDING_KEY).catch(() => null)) || [];
+  list.push(path); await IDB.set(PENDING_KEY, list).catch(() => {});
+  // si le cache n'est pas disponible, on garde l'image en mémoire pour l'envoi
+  memBlobs.set(path, blob);
+  pendingCount = list.length; refreshStatus();
+  flushPhotos();
+  return path;
+}
+const memBlobs = new Map();
+async function flushPhotos(){
+  if (flushing || !cfg.token) return;
+  flushing = true;
+  try {
+    let list = (await IDB.get(PENDING_KEY).catch(() => null)) || [];
+    pendingCount = list.length;
+    while (list.length) {
+      const path = list[0];
+      let blob = memBlobs.get(path);
+      if (!blob) { try { const c = await caches.open(PHOTO_CACHE); const hit = await c.match('/' + path); if (hit) blob = await hit.blob(); } catch(e){} }
+      if (blob) {
+        const buf = new Uint8Array(await blob.arrayBuffer()); let bin = '';
+        for (let i=0;i<buf.length;i+=8192) bin += String.fromCharCode.apply(null, buf.subarray(i,i+8192));
+        let r;
+        try { r = await fetch(API_BASE + path, {method:'PUT', headers:{...headers(), 'Content-Type':'application/json'}, body: JSON.stringify({message:'Photo ajoutée par ' + (cfg.name || 'un téléphone'), content: btoa(bin), branch: GH.branch})}); }
+        catch(e) { break; }
+        if (!r.ok && r.status !== 422) break; // 422 : déjà envoyée
+      }
+      memBlobs.delete(path);
+      list = list.slice(1); await IDB.set(PENDING_KEY, list).catch(() => {});
+      pendingCount = list.length;
+    }
+  } finally { flushing = false; refreshStatus(); }
+}
+function hydratePhotos(root){
+  root.querySelectorAll('[data-photo]').forEach(async el => {
+    const u = await photoURL(el.dataset.photo);
+    if (u) { el.style.backgroundImage = `url("${u}")`; el.classList.add('has'); }
+  });
+}
+
+/* ---------- Calculs ---------- */
+const alive = () => Object.values(D().fondues||{}).filter(f => !f.deleted);
+const live = m => Object.entries(m||{}).filter(([,x]) => x && !x.del).map(([k, x]) => ({...x, key: k}));
+const byDate = (a, b) => (a.date||'').localeCompare(b.date||'') || (a.at||0) - (b.at||0);
+const photosOf = f => Object.entries(f.photos||{}).filter(([,p]) => !p.del).sort((a,b) => (a[1].at||0)-(b[1].at||0)).map(([k]) => k);
+const achatsOf = f => live(f.achats).filter(a => num(a.prix)).sort(byDate);
+const lastAchat = f => { const l = achatsOf(f); return l[l.length-1] || null; };
+const per100Of = (a, f) => { const p = num(a && a.prix), g = num(a && a.poids) || num(f.poids); return p && g ? p / g * 100 : null; };
+const per100 = f => per100Of(lastAchat(f), f);
+const degusOf = f => live(f.degustations).sort(byDate);   // une dégustation = la fiche d'une personne
+const allAvis = f => degusOf(f);
+function avisScore(a){ const v = CRIT.map(c => a[c.k]).filter(x => x >= 1); return v.length ? v.reduce((s,x)=>s+x,0) / v.length : null; }
+const mean = v => { v = v.filter(x => x != null); return v.length ? v.reduce((s,x)=>s+x,0) / v.length : null; };
+const ALL = () => true;
+const critAvg = (f, k, flt=ALL) => mean(degusOf(f).filter(flt).map(a => a[k] >= 1 ? a[k] : null));
+const score = (f, flt=ALL) => mean(degusOf(f).filter(flt).map(avisScore));
+/* Profil d'ingrédients : les liquides et aliments ajoutés, sans les quantités, dans l'ordre alphabétique.
+   « Vin blanc 3 dl, Kirsch » et « kirsch, vin blanc (2 dl) » donnent le même profil : « kirsch + vin blanc ». */
+function itemsOf(s){
+  return String(s || '').split(/[,;+\/\n]|\bet\b/i).map(x => keyOf(x)
+    .replace(/\(.*?\)/g, ' ').replace(/[\d.,½¼¾]+/g, ' ')
+    .replace(/\b(dl|cl|ml|l|g|kg|cs|cc|c a soupe|c a cafe|cuilleres?|gousses?|pincees?|tranches?|verres?|un peu|beaucoup|bonne|bon|une?|du|des|de la|de|d|la|le|les)\b/g, ' ')
+    .replace(/['’]/g, ' ').replace(/\s+/g, ' ').trim()
+    .split(' ').map(w => w.length > 3 ? w.replace(/(s|x)$/, '') : w).join(' ')).filter(x => x.length > 1);
+}
+const profKey = t => [...new Set([...itemsOf(t.liquides), ...itemsOf(t.ajouts)])].sort().join(' + ') || 'sans ajout';
+const profLabel = k => k === 'sans ajout' ? 'Sans ajout' : k.charAt(0).toUpperCase() + k.slice(1);
+const statFilter = () => t => (!state.fWho || t.who === state.fWho) && (!state.fProf || profKey(t) === state.fProf);
+
+const lastDate = f => { const d = degusOf(f), a = achatsOf(f); return [(d[d.length-1]||{}).date, (a[a.length-1]||{}).date].filter(Boolean).sort().pop() || ''; };
+// dernier avis de chaque personne sur « on la rachète ? »
+const rebuy = f => { const last = {}; degusOf(f).forEach(a => { if (a.rachat != null) last[a.who] = a.rachat; }); return Object.values(last); };
+const shopOf = f => (lastAchat(f) || {}).magasin || f.magasin || '';
+const fmt1 = n => n == null ? '—' : n.toFixed(1).replace('.', ',');
+const fmtDate = (d, opt) => d ? new Date(d + 'T12:00').toLocaleDateString('fr-CH', opt || {day:'numeric', month:'long', year:'numeric'}) : 'sans date';
+const shortDate = d => fmtDate(d, {day:'numeric', month:'short', year:'2-digit'});
+const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+function starsHtml(n){ if (n == null) return '<span class="hint">pas encore notée</span>'; const r = Math.round(n); return `<span class="stars" aria-label="${fmt1(n)} sur 5">${'★'.repeat(r)}<span class="off">${'★'.repeat(5-r)}</span></span>`; }
+const me = () => slug(cfg.name);
+
+/* ---------- Liste ---------- */
+function filtered(){
+  const q = keyOf(state.q);
+  let list = alive();
+  if (q) list = list.filter(f => keyOf([f.nom, f.marque, shopOf(f), ...achatsOf(f).map(a => a.magasin), ...degusOf(f).flatMap(d => [d.liquides, d.ajouts]), f.type, f.format, f.notes].join(' ')).includes(q));
+  const by = {
+    note: (a,b) => (score(b) ?? -1) - (score(a) ?? -1) || (b.createdAt||0) - (a.createdAt||0),
+    prix: (a,b) => (per100(a) ?? 1e9) - (per100(b) ?? 1e9),
+    recent: (a,b) => lastDate(b).localeCompare(lastDate(a)) || (b.createdAt||0) - (a.createdAt||0),
+    nom: (a,b) => keyOf(a.nom).localeCompare(keyOf(b.nom)),
+  }[state.sort];
+  return list.sort(by);
+}
+function render(){
+  renderStatus();
+  $('#sorts').innerHTML = SORTS.map(s => `<button class="chip" type="button" data-sort="${s.k}" aria-pressed="${state.sort === s.k}">${s.l}</button>`).join('');
+  const list = filtered(), total = alive().length;
+  $('#count').textContent = total ? (state.q ? `${list.length} sur ${total} fondue${total>1?'s':''}` : `${total} fondue${total>1?'s':''} testée${total>1?'s':''}`) : '';
+  if (!total) { $('#list').innerHTML = `<div class="empty"><b>Aucune fondue pour l’instant</b>Touche « Nouvelle fondue » pour créer la première fiche.</div>`; return; }
+  if (!list.length) { $('#list').innerHTML = `<div class="empty"><b>Rien trouvé</b>Essaie un autre mot.</div>`; return; }
+  $('#list').innerHTML = list.map(f => {
+    const ph = photosOf(f)[0], p = per100(f), s = score(f), rb = rebuy(f), n = degusOf(f).length;
+    return `<button class="fcard" type="button" data-open="${esc(f.id)}">
+      <div class="thumb" ${ph ? `data-photo="${esc(ph)}"` : ''}>🫕</div>
+      <div style="min-width:0">
+        <h3>${esc(f.nom || 'Sans nom')}</h3>
+        <div class="sub">${esc([f.marque, shopOf(f)].filter(Boolean).join(' · ') || f.type || '')}</div>
+        <div class="meta">${starsHtml(s)}${s != null ? `<span class="score">${fmt1(s)}</span>` : ''}${n > 1 ? `<span class="hint">${n} dégustations</span>` : ''}</div>
+        <div class="meta">${p ? `<span class="pill">${chf(p)} /100 g</span>` : ''}${rb.length && rb.every(x => x) ? `<span class="pill ok">👍 à racheter</span>` : rb.length && rb.every(x => !x) ? `<span class="pill red">👎 à éviter</span>` : ''}</div>
+      </div></button>`;
+  }).join('');
+  hydratePhotos($('#list'));
+}
+
+/* ---------- Graphiques (SVG faits main : marchent hors ligne) ---------- */
+const SERIES = ['#257de0', '#f47230', '#00b894'];   // une couleur fixe par personne (ordre alphabétique), jamais selon le rang
+function people(){
+  const s = new Map();
+  alive().forEach(f => degusOf(f).forEach(t => { if (t.who && !s.has(t.who)) s.set(t.who, t.nom || t.who); }));
+  if (cfg.name && !s.has(me())) s.set(me(), cfg.name);
+  return [...s.entries()].sort((a,b) => a[0].localeCompare(b[0])).map(([k, nom], i) => ({k, nom, color: SERIES[i] || '#7A6A5C'}));
+}
+const dms = d => new Date((d || today()) + 'T12:00').getTime();
+// courbe dans le temps : un seul axe vertical, points ≥ 8 px, légende si plusieurs séries, nom écrit au bout de chaque courbe
+function lineChart({series, yMin, yMax, yFmt, yTicks, lines=true, title}){
+  series = series.filter(s => s.points.length);
+  if (!series.length) return '';
+  const W = 340, H = 190, L = 40, R = 14, T = 12, B = 28;
+  const xs = series.flatMap(s => s.points.map(p => p.x));
+  let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x1 - x0 < 864e5) { x0 -= 864e5 * 3; x1 += 864e5 * 3; }
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (1 - (y - yMin) / (yMax - yMin)) * (H - T - B);
+  const ticks = yTicks || [yMin, (yMin+yMax)/2, yMax];
+  const grid = ticks.map(t => `<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="grid"/><text x="${L-6}" y="${Y(t)+4}" text-anchor="end" class="axis">${esc(yFmt(t))}</text>`).join('');
+  const xl = [x0, x1].map((x, i) => `<text x="${X(x)}" y="${H-8}" text-anchor="${i ? 'end' : 'start'}" class="axis">${esc(shortDate(new Date(x).toISOString().slice(0,10)))}</text>`).join('');
+  const marks = series.map(s => {
+    const pts = s.points.slice().sort((a,b) => a.x - b.x);
+    const path = lines && pts.length > 1 ? `<polyline points="${pts.map(p => X(p.x)+','+Y(p.y)).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : '';
+    const dots = pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4.5" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/><circle cx="${X(p.x)}" cy="${Y(p.y)}" r="14" fill="transparent" data-tip="${esc(p.tip)}"/>`).join('');
+    const last = pts[pts.length-1];
+    const lab = series.length > 1 && lines ? `<text x="${Math.min(X(last.x), W-R)}" y="${Y(last.y) - 10}" text-anchor="end" class="dlab">${esc(s.name)}</text>` : '';
+    return path + dots + lab;
+  }).join('');
+  const legend = series.length > 1 ? `<div class="legend">${series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>` : '';
+  return `<figure class="chart">${title ? `<figcaption>${esc(title)}</figcaption>` : ''}${legend}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title || 'Graphique')}">${grid}${xl}${marks}</svg></figure>`;
+}
+// barres horizontales triées, valeur écrite au bout (touchées : détail)
+function barChart(rows, {max, fmt, title, empty}){
+  rows = rows.filter(r => r.value != null);
+  if (!rows.length) return `<figure class="chart">${title ? `<figcaption>${esc(title)}</figcaption>` : ''}<p class="hint">${esc(empty || 'Pas encore de données.')}</p></figure>`;
+  const m = max || Math.max(...rows.map(r => r.value));
+  return `<figure class="chart">${title ? `<figcaption>${esc(title)}</figcaption>` : ''}<div class="bars">${rows.map(r => `
+    <button class="bar" type="button" data-open="${esc(r.id)}" data-tip="${esc(r.tip || '')}"><span class="bl">${esc(r.label)}</span>
+      <span class="bt"><span class="bf" style="width:${Math.max(2, r.value / m * 100)}%"></span></span><span class="bv">${esc(fmt(r.value))}</span></button>`).join('')}</div></figure>`;
+}
+// nuage : note (vertical) contre prix aux 100 g (horizontal)
+function scatterChart(pts, title){
+  if (pts.length < 2) return `<figure class="chart"><figcaption>${esc(title)}</figcaption><p class="hint">Il faut au moins 2 fondues avec un prix et une note.</p></figure>`;
+  const W = 340, H = 220, L = 40, R = 14, T = 14, B = 30;
+  const xsV = pts.map(p => p.x); let x0 = Math.min(...xsV), x1 = Math.max(...xsV); const pad = Math.max(0.1, (x1 - x0) * 0.12); x0 = Math.max(0, x0 - pad); x1 += pad;
+  const yMin = 1, yMax = 5;
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (1 - (y - yMin) / (yMax - yMin)) * (H - T - B);
+  const grid = [1,2,3,4,5].map(t => `<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="grid"/><text x="${L-6}" y="${Y(t)+4}" text-anchor="end" class="axis">${t}★</text>`).join('');
+  const xl = [x0, (x0+x1)/2, x1].map((x, i) => `<text x="${X(x)}" y="${H-10}" text-anchor="${['start','middle','end'][i]}" class="axis">${x.toFixed(2)}</text>`).join('');
+  const best = new Set(pts.slice().sort((a,b) => (b.y / b.x) - (a.y / a.x)).slice(0, 3).map(p => p.id));
+  const marks = pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="5" fill="${SERIES[0]}" stroke="var(--surface)" stroke-width="2"/>${best.has(p.id) ? `<text x="${X(p.x) + (X(p.x) > W - 90 ? -8 : 8)}" y="${Y(p.y) - 8}" text-anchor="${X(p.x) > W - 90 ? 'end' : 'start'}" class="dlab">${esc(p.label.length > 18 ? p.label.slice(0, 17) + '…' : p.label)}</text>` : ''}<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="14" fill="transparent" data-tip="${esc(p.tip)}"/>`).join('');
+  return `<figure class="chart"><figcaption>${esc(title)}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${grid}${xl}<text x="${W-R}" y="${T+2}" text-anchor="end" class="axis">↖ meilleur rapport en haut à gauche</text>${marks}</svg><p class="hint">Horizontal : CHF aux 100 g. Les 3 meilleurs rapports note / prix sont nommés.</p></figure>`;
+}
+// notes d'une fondue au fil des dégustations (une courbe par personne) et prix aux 100 g au fil des achats
+function evolutionHtml(f, flt=ALL){
+  const ppl = people(), degs = degusOf(f).filter(flt), ach = achatsOf(f);
+  let out = '';
+  if (degs.length >= 2) {
+    out += lineChart({ title: 'Note à chaque dégustation', yMin: 1, yMax: 5, yTicks: [1,2,3,4,5], yFmt: t => t + '★',
+      series: ppl.map(p => ({ name: p.nom, color: p.color, points: degs.filter(t => t.who === p.k).map(t => { const s = avisScore(t); return s == null ? null : {x: dms(t.date), y: s, tip: `${p.nom} · ${fmtDate(t.date)} · ${profLabel(profKey(t))} : ${fmt1(s)} / 5`}; }).filter(Boolean) })) });
+  }
+  const pp = ach.map(a => ({a, v: per100Of(a, f)})).filter(x => x.v);
+  if (pp.length >= 2) {
+    const vs = pp.map(x => x.v), lo = Math.min(...vs), hi = Math.max(...vs), pad = Math.max(0.05, (hi - lo) * 0.25);
+    const y0 = Math.max(0, lo - pad), y1 = hi + pad;
+    out += lineChart({ title: 'Prix aux 100 g', yMin: y0, yMax: y1, yFmt: t => t.toFixed(2), series: [{ name: 'Prix', color: SERIES[0],
+      points: pp.map(x => ({x: dms(x.a.date), y: x.v, tip: `${fmtDate(x.a.date)} · ${x.a.magasin || 'magasin ?'} : ${chf(num(x.a.prix))} (${chf(x.v)} /100 g)`})) }] });
+  }
+  return out;
+}
+let tipEl = null;
+function showTip(target){
+  const t = target.dataset.tip; if (!t) return;
+  if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'tip'; document.body.appendChild(tipEl); }
+  tipEl.textContent = t; tipEl.hidden = false;
+  const r = target.getBoundingClientRect(), w = Math.min(260, window.innerWidth - 24);
+  tipEl.style.maxWidth = w + 'px';
+  const left = Math.max(12, Math.min(window.innerWidth - tipEl.offsetWidth - 12, r.left + r.width/2 - tipEl.offsetWidth/2));
+  tipEl.style.left = left + 'px'; tipEl.style.top = Math.max(8, r.top - tipEl.offsetHeight - 8) + 'px';
+}
+const hideTip = () => { if (tipEl) tipEl.hidden = true; };
+document.addEventListener('pointerover', e => { const t = e.target.closest && e.target.closest('svg [data-tip]'); if (t) showTip(t); else if (!e.target.closest || !e.target.closest('.bar')) hideTip(); });
+document.addEventListener('pointerdown', e => { const t = e.target.closest && e.target.closest('svg [data-tip]'); if (t) showTip(t); else hideTip(); });
+document.addEventListener('scroll', hideTip, true);
+
+function openStats(){
+  const fs = alive(), crit = state.statCrit || 'all', ppl = people(), flt = statFilter();
+  // profils présents (avec le nombre de dégustations), pour le filtre
+  const profs = new Map(); fs.forEach(f => degusOf(f).forEach(t => { if (avisScore(t) != null) { const k = profKey(t); profs.set(k, (profs.get(k) || 0) + 1); } }));
+  if (state.fProf && !profs.has(state.fProf)) state.fProf = '';
+  if (state.fWho && !ppl.some(p => p.k === state.fWho)) state.fWho = '';
+  const val = f => crit === 'all' ? score(f, flt) : critAvg(f, crit, flt);
+  const critL = crit === 'all' ? 'Note globale' : CRIT.find(c => c.k === crit).l.replace(/ \(.*/, '');
+  const who = state.fWho ? (ppl.find(p => p.k === state.fWho) || {}).nom : 'tout le monde';
+  const scope = `${who}${state.fProf ? ' · profil « ' + profLabel(state.fProf) + ' »' : ''}`;
+  const nT = f => degusOf(f).filter(flt).filter(t => avisScore(t) != null).length;
+  const ranked = fs.map(f => ({id: f.id, label: f.nom || 'Sans nom', value: val(f), tip: `${f.nom} : ${fmt1(val(f))} / 5 (${nT(f)} dégustation${nT(f) > 1 ? 's' : ''})`})).filter(r => r.value != null).sort((a,b) => b.value - a.value);
+  const cheap = fs.map(f => ({id: f.id, label: f.nom || 'Sans nom', value: per100(f), tip: ''})).filter(r => r.value != null).sort((a,b) => a.value - b.value);
+  const sc = fs.map(f => ({id: f.id, label: f.nom || 'Sans nom', x: per100(f), y: score(f, flt)})).filter(p => p.x && p.y != null).map(p => ({...p, tip: `${p.label} : ${fmt1(p.y)} / 5 · ${chf(p.x)} /100 g`}));
+  // comparaison des profils : moyenne de toutes les dégustations ayant ce profil (filtre personne appliqué)
+  const byProf = new Map(); fs.forEach(f => degusOf(f).filter(t => !state.fWho || t.who === state.fWho).forEach(t => { const s = avisScore(t); if (s == null) return; const k = profKey(t); const g = byProf.get(k) || {v: [], f: new Set()}; g.v.push(s); g.f.add(f.nom); byProf.set(k, g); }));
+  const profRows = [...byProf.entries()].map(([k, g]) => ({id: '', prof: k, label: profLabel(k), value: mean(g.v), tip: `${profLabel(k)} : ${fmt1(mean(g.v))} / 5 sur ${g.v.length} dégustation${g.v.length > 1 ? 's' : ''} (${[...g.f].join(', ')})`})).sort((a,b) => b.value - a.value);
+  const timeline = lineChart({ title: 'Toutes les dégustations dans le temps', lines: false, yMin: 1, yMax: 5, yTicks: [1,2,3,4,5], yFmt: t => t + '★',
+    series: ppl.filter(p => !state.fWho || p.k === state.fWho).map(p => ({ name: p.nom, color: p.color, points: fs.flatMap(f => degusOf(f).filter(flt).filter(t => t.who === p.k).map(t => ({t, s: avisScore(t)})).filter(x => x.s != null).map(x => ({x: dms(x.t.date), y: x.s, tip: `${p.nom} · ${f.nom} · ${fmtDate(x.t.date)} · ${profLabel(profKey(x.t))} : ${fmt1(x.s)} / 5`}))) })) });
+  const withHist = fs.filter(f => degusOf(f).filter(flt).length >= 2 || achatsOf(f).filter(a => per100Of(a, f)).length >= 2).sort((a,b) => keyOf(a.nom).localeCompare(keyOf(b.nom)));
+  const evoId = withHist.some(f => f.id === state.statFondue) ? state.statFondue : (withHist[0] || {}).id;
+  openSheet(`
+    <div class="sheethead"><h2>Graphiques</h2><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
+    ${fs.length ? '' : '<p class="hint">Crée et note quelques fondues pour voir les graphiques.</p>'}
+    <div class="card filters">
+      <div class="field" style="margin-top:0"><label>Personne</label></div>
+      <div class="chips light" style="margin-bottom:4px"><button class="chip" type="button" data-who="" aria-pressed="${!state.fWho}">Tout le monde (moyenne)</button>${ppl.map(p => `<button class="chip" type="button" data-who="${esc(p.k)}" aria-pressed="${state.fWho === p.k}"><i class="sw" style="background:${p.color}"></i>${esc(p.nom)}</button>`).join('')}</div>
+      <div class="field"><label for="stP">Profil d’ingrédients (liquides et ajouts)</label>
+        <select id="stP"><option value="">Tous les profils</option>${[...profs.entries()].sort((a,b) => b[1] - a[1]).map(([k, n]) => `<option value="${esc(k)}" ${state.fProf === k ? 'selected' : ''}>${esc(profLabel(k))} (${n})</option>`).join('')}</select></div>
+    </div>
+    <h3>Classement</h3>
+    <div class="chips light">${[{k:'all', l:'Note globale'}, ...CRIT.map(c => ({k: c.k, l: c.l.replace(/ \(.*/, '')}))].map(c => `<button class="chip" type="button" data-crit="${c.k}" aria-pressed="${crit === c.k}">${esc(c.l)}</button>`).join('')}</div>
+    ${barChart(ranked, {max: 5, fmt: v => fmt1(v) + ' / 5', title: `${critL} · ${scope}`, empty: 'Aucune note pour ce choix.'})}
+    <h3>Profils d’ingrédients</h3>
+    ${barChart(profRows, {max: 5, fmt: v => fmt1(v) + ' / 5', title: `Note moyenne par profil · ${who}`, empty: 'Pas encore de dégustation notée.'})}
+    <h3>Prix</h3>
+    ${barChart(cheap, {fmt: v => chf(v), title: 'Prix aux 100 g (dernier prix connu)', empty: 'Aucun prix avec poids pour l’instant.'})}
+    <h3>Rapport qualité / prix</h3>
+    ${scatterChart(sc, `Note selon le prix aux 100 g · ${scope}`)}
+    <h3>Dans le temps</h3>
+    ${timeline || '<p class="hint">Pas de dégustation notée pour ce choix.</p>'}
+    <h3>Évolution d’une fondue</h3>
+    ${withHist.length ? `<div class="field"><select id="stF" aria-label="Fondue">${withHist.map(f => `<option value="${esc(f.id)}" ${f.id === evoId ? 'selected' : ''}>${esc(f.nom)}</option>`).join('')}</select></div>${evolutionHtml(D().fondues[evoId], flt)}`
+      : '<p class="hint">Apparaît dès qu’une fondue a au moins 2 dégustations ou 2 prix.</p>'}
+  `, {type:'stats'});
+  const sh = $('#sheet');
+  const redraw = () => { const top = sh.scrollTop; openStats(); sh.scrollTop = top; };
+  sh.onclick = e => {
+    if (e.target.closest('[data-close]')) return closeSheet();
+    const c = e.target.closest('[data-crit]'); if (c) { state.statCrit = c.dataset.crit; return redraw(); }
+    const w = e.target.closest('[data-who]'); if (w) { state.fWho = w.dataset.who; return redraw(); }
+    const b = e.target.closest('.bar[data-open]'); if (b && b.dataset.open) { hideTip(); return openDetail(b.dataset.open); }
+    if (b) showTip(b);
+  };
+  sh.onchange = e => {
+    if (e.target.id === 'stF') { state.statFondue = e.target.value; redraw(); }
+    if (e.target.id === 'stP') { state.fProf = e.target.value; redraw(); }
+  };
+}
+
+/* ---------- Panneaux ---------- */
+let sheetOpen = false, sheetView = null, ignorePop = false;
+function openSheet(html, view){
+  if (!sheetOpen) { try { history.pushState({sheet:1}, ''); } catch(e){} sheetOpen = true; }
+  sheetView = view || null;
+  const sh = $('#sheet'); sh.innerHTML = html; sh.scrollTop = 0; $('#scrim').hidden = false;
+  sh.onclick = null; sh.onchange = null; sh.oninput = null;
+}
+function closeSheet(fromBack){
+  if (!sheetOpen) return;
+  sheetOpen = false; sheetView = null; $('#scrim').hidden = true; $('#sheet').innerHTML = '';
+  if (!fromBack && history.state && history.state.sheet) { ignorePop = true; history.back(); }
+}
+// quand l'autre téléphone modifie la fiche ouverte, on la met à jour (sauf pendant une saisie)
+function refreshSheet(){
+  if (!sheetOpen || !sheetView || !['detail', 'stats'].includes(sheetView.type)) return;
+  const a = document.activeElement; if (a && a.closest('#sheet') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+  const top = $('#sheet').scrollTop; if (sheetView.type === 'stats') openStats(); else openDetail(sheetView.id, sheetView.deg); $('#sheet').scrollTop = top;
+}
+let viewerOpen = false;
+function openViewer(url){
+  const v = document.createElement('div'); v.className = 'viewer'; v.id = 'viewer';
+  v.innerHTML = `<img alt="Photo"><button class="iconbtn" type="button" aria-label="Fermer">✕</button>`;
+  v.querySelector('img').src = url; v.onclick = closeViewer; document.body.appendChild(v); viewerOpen = true;
+  try { history.pushState({viewer:1}, ''); } catch(e){}
+}
+function closeViewer(fromBack){ const v = $('#viewer'); if (!v) return; v.remove(); viewerOpen = false; if (fromBack !== true && history.state && history.state.viewer) { ignorePop = true; history.back(); } }
+function handleBack(){
+  if (viewerOpen) { closeViewer(true); if (history.state && history.state.viewer) { ignorePop = true; history.back(); } return true; }
+  if (sheetOpen) { closeSheet(true); if (history.state && history.state.sheet) { ignorePop = true; history.back(); } return true; }
+  return false;
+}
+try {
+  const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+  if (capApp && capApp.addListener) capApp.addListener('backButton', () => { if (!handleBack()) { try { capApp.minimizeApp ? capApp.minimizeApp() : capApp.exitApp(); } catch(e){} } });
+} catch(e){}
+window.addEventListener('popstate', () => {
+  if (ignorePop) { ignorePop = false; return; }
+  if (viewerOpen) { closeViewer(true); return; }
+  if (sheetOpen) closeSheet(true);
+});
+let toastTimer = null, undoFn = null;
+function toast(msg, undo){
+  $('#toastMsg').textContent = msg; undoFn = undo || null; $('#toastUndo').hidden = !undo; $('#toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').hidden = true; undoFn = null; }, undo ? 6000 : 2600);
+}
+
+/* ---------- Préremplir une fiche depuis une photo : code-barres (Open Food Facts) puis lecture de l'étiquette par IA (Gemini, clé gratuite) ---------- */
+const AI_MODELS = [['gemini-3.5-flash', {thinkingConfig: {thinkingLevel: 'low'}}], ['gemini-3.1-flash-lite', {}], ['gemini-3.5-flash', {}]];
+const aiKey = () => ((D().config || {}).geminiKey || '').trim();
+const AI_PROMPT = `Tu regardes la photo d'un produit pour fondue au fromage (emballage, étiquette, ticket de caisse ou caquelon), en Suisse.
+Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, de cette forme exacte :
+{"nom": string ou null, "marque": string ou null, "poids_g": nombre ou null, "prix_chf": nombre ou null, "portions": entier ou null,
+ "type": une valeur parmi ${JSON.stringify(TYPES)} ou null, "format": une valeur parmi ${JSON.stringify(FORMATS)} ou null,
+ "magasin": string ou null, "liquides": string ou null, "ajouts": string ou null}
+Règles :
+- nom : la dénomination du produit telle qu'imprimée (ex. « Fondue moitié-moitié »), sans la marque.
+- marque : le fabricant ou la marque du distributeur (ex. Gerber, Migros, Coop Qualité & Prix, nom de la fromagerie).
+- poids_g : le poids net en grammes (800 pour « 800 g », 1000 pour « 1 kg »).
+- prix_chf : le prix payé s'il est visible (étiquette de prix ou ticket), sinon null.
+- magasin : seulement s'il est écrit clairement (ticket, étiquette du magasin), sinon null.
+- liquides : les liquides contenus ou conseillés s'ils sont écrits (ex. « vin blanc, kirsch »), sinon null.
+- ajouts : seulement des ingrédients ajoutés en plus du fromage s'ils sont mis en avant (ex. « ail, poivre »), sinon null.
+- N'invente rien : mets null pour ce qui n'est pas lisible.`;
+function toCanvas(bmp, max=1600){ const s = Math.min(1, max / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width*s); c.height = Math.round(bmp.height*s); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); return c; }
+async function aiReadLabel(bmp){
+  const key = aiKey(); if (!key) return null;
+  const img = toCanvas(bmp).toDataURL('image/jpeg', 0.85).split(',')[1];
+  let lastErr = null;
+  for (const [model, extra] of AI_MODELS) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', signal: ctl.signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ contents: [{ parts: [{ text: AI_PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: img } }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0, ...extra } }) });
+      if (res.status === 404 || res.status === 400 || res.status === 429 || res.status >= 500) { lastErr = new Error('modèle ' + model + ' indisponible (' + res.status + ')'); continue; }
+      if (!res.ok) throw new Error('IA ' + res.status);
+      const data = await res.json();
+      const txt = ((((data.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('');
+      return JSON.parse(txt.replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, ''));
+    } catch (e) { lastErr = e; if (e.name === 'AbortError') break; if (!/indisponible/.test(e.message)) break; }
+    finally { clearTimeout(t); }
+  }
+  throw lastErr || new Error('IA');
+}
+async function readBarcode(bmp){
+  if (!('BarcodeDetector' in window)) return null;
+  try {
+    const det = new BarcodeDetector({formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e']});
+    const codes = await det.detect(bmp); return codes && codes[0] ? codes[0].rawValue : null;
+  } catch(e) { return null; }
+}
+async function offLookup(code){
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name_fr,product_name,brands,quantity,product_quantity,product_quantity_unit`, {cache:'no-store'});
+    if (!r.ok) return null; const j = await r.json(); const p = j && j.status === 1 && j.product; if (!p) return null;
+    const g = num(p.product_quantity) && (!p.product_quantity_unit || /^g$/i.test(p.product_quantity_unit)) ? num(p.product_quantity) : (() => { const m = String(p.quantity||'').match(/([\d.,]+)\s*(kg|g)\b/i); return m ? num(m[1]) * (/kg/i.test(m[2]) ? 1000 : 1) : null; })();
+    return { nom: p.product_name_fr || p.product_name || null, marque: String(p.brands || '').split(',')[0].trim() || null, poids_g: g };
+  } catch(e) { return null; }
+}
+// renvoie {fields, sources, msg}
+async function prefillFromPhoto(file){
+  const bmp = await createImageBitmap(await shrink(file, 2000, 0.92));
+  const sources = [], fields = {};
+  const code = await readBarcode(bmp);
+  const [off, ai] = await Promise.all([code ? offLookup(code) : null, aiReadLabel(bmp).catch(e => ({_err: e}))]);
+  if (off) { sources.push('code-barres ' + code); Object.entries(off).forEach(([k, v]) => { if (v != null && v !== '') fields[k] = v; }); }
+  if (ai && !ai._err) { sources.push('lecture de l’étiquette'); Object.entries(ai).forEach(([k, v]) => { if (v != null && v !== '' && fields[k] == null) fields[k] = v; }); }
+  let msg;
+  if (sources.length && Object.keys(fields).length) msg = '✅ Rempli d’après : ' + sources.join(' + ') + '. Vérifie et corrige si besoin.';
+  else if (!aiKey()) msg = code ? 'Code-barres lu, mais produit inconnu d’Open Food Facts. Pour lire l’étiquette, ajoute une clé IA gratuite dans ⚙ Réglages.' : 'Aucun code-barres trouvé. Pour lire l’étiquette, ajoute une clé IA gratuite dans ⚙ Réglages.';
+  else msg = ai && ai._err ? 'La lecture de l’étiquette n’a pas marché (' + ai._err.message + '). Remplis à la main.' : 'Rien de lisible sur cette photo. Remplis à la main.';
+  return { fields, msg };
+}
+
+/* ---------- Fiche d'une fondue ---------- */
+function rateHtml(val, attrs){ return `<div class="rate" ${attrs}>${[1,2,3,4,5].map(n => `<button type="button" data-v="${n}" class="${val >= n ? 'on' : ''}" aria-label="${n} sur 5">★</button>`).join('')}</div>`; }
+function avisReadHtml(a){
+  return `${CRIT.map(c => `<div class="crit"><span>${c.l}</span><span>${starsHtml(a[c.k] >= 1 ? a[c.k] : null)}</span></div>`).join('')}
+    ${a.rachat != null ? `<div class="crit"><span>On la rachète ?</span><b>${a.rachat ? '👍 Oui' : '👎 Non'}</b></div>` : ''}
+    ${a.commentaire ? `<p class="quote">« ${esc(a.commentaire)} »</p>` : ''}`;
+}
+function myTasting(f, from){
+  const k = 'd' + uid();
+  f.degustations = f.degustations || {};
+  f.degustations[k] = {who: me(), nom: cfg.name, date: today(), liquides: (from||{}).liquides || '', ajouts: (from||{}).ajouts || '', at: Date.now()};
+  return k;
+}
+function openDetail(id, degSel){
+  const f = D().fondues[id]; if (!f || f.deleted) return closeSheet();
+  const prev = sheetView && sheetView.type === 'detail' && sheetView.id === id ? sheetView : {};
+  const degs = degusOf(f);
+  let dk = degSel || prev.deg;
+  if (!degs.some(d => d.key === dk)) { const mineL = degs.filter(d => d.who === me()); dk = ((mineL[mineL.length-1] || degs[degs.length-1]) || {}).key; }
+  const deg = degs.find(d => d.key === dk), isMine = deg && deg.who === me();
+  const phs = photosOf(f), p = per100(f), s = score(f), la = lastAchat(f), ach = achatsOf(f).slice().reverse();
+  const nAvis = degs.filter(t => avisScore(t) != null).length;
+  // moyenne de tout le monde par profil d'ingrédients
+  const groups = new Map(); degs.forEach(t => { const sc = avisScore(t); if (sc == null) return; const k = profKey(t); const g = groups.get(k) || {v: [], who: new Set()}; g.v.push(sc); g.who.add(t.nom || t.who); groups.set(k, g); });
+  const info = [
+    ['Prix actuel', la ? chf(num(la.prix)) : '—'], ['Poids', (num(la && la.poids) || num(f.poids)) ? (num(la && la.poids) || num(f.poids)) + ' g' : '—'],
+    ['Prix aux 100 g', chf(p)], ['Prix au kilo', p ? chf(p*10) : '—'],
+    ['Où la trouver', shopOf(f) || '—'], ['Type', [f.type, f.format].filter(Boolean).join(' · ') || '—'],
+    ['Portions', f.portions || '—'], ['Fiche créée le', f.createdAt > 1e9 ? fmtDate(new Date(f.createdAt - new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)) : '—'],
+  ];
+  const evo = evolutionHtml(f);
+  openSheet(`
+    <div class="sheethead"><div><h2>${esc(f.nom || 'Sans nom')}</h2><div class="hint">${esc(f.marque || '')}</div></div><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
+    <div class="photos">${phs.map(ph => `<button class="ph" type="button" data-photo="${esc(ph)}" data-view="${esc(ph)}">Photo en cours d’envoi…</button>`).join('')}
+      <label class="ph add filebtn">📷<span>Ajouter des photos</span><input type="file" accept="image/*" multiple id="dPhotos" hidden></label></div>
+    <h3>Note (moyenne de tout le monde)</h3>
+    <div class="card">
+      <div class="avg"><span class="big">${fmt1(s)}</span>${starsHtml(s)}<span class="hint">${nAvis} dégustation${nAvis > 1 ? 's' : ''} notée${nAvis > 1 ? 's' : ''}</span></div>
+      ${CRIT.map(c => `<div class="crit"><span>${c.l}</span><span>${starsHtml(critAvg(f, c.k))}</span></div>`).join('')}
+    </div>
+    ${groups.size ? `<h3>Par profil d’ingrédients</h3>
+    <div class="card">${[...groups.entries()].sort((a,b) => mean(b[1].v) - mean(a[1].v)).map(([k, g]) => `<div class="crit"><span>${esc(profLabel(k))}<br><small class="hint">${g.v.length} dégustation${g.v.length > 1 ? 's' : ''} · ${esc([...g.who].join(', '))}</small></span><span class="avg"><b class="score">${fmt1(mean(g.v))}</b></span></div>`).join('')}
+      <p class="hint" style="margin:8px 0 0">Un profil = les liquides et aliments ajoutés, sans les quantités.</p></div>` : ''}
+    <h3>Infos</h3>
+    <div class="info">${info.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}
+      ${f.notes ? `<div class="wide"><small>Notes</small><div class="quote">${esc(f.notes)}</div></div>` : ''}</div>
+
+    <h3>Dégustations (une fiche par personne)</h3>
+    <div class="card">
+      ${degs.length ? degs.slice().reverse().map(t => `<button class="degrow ${t.key === dk ? 'on' : ''}" type="button" data-deg="${esc(t.key)}"><span><b>${esc(shortDate(t.date))} · ${esc(t.nom || t.who)}</b><br><small class="hint">${esc(profLabel(profKey(t)))}</small></span><span class="score">${fmt1(avisScore(t))}</span></button>`).join('') : '<p class="hint" style="margin:0">Aucune dégustation pour l’instant.</p>'}
+      <div class="actions"><button class="btn" type="button" data-newdeg>＋ Ma dégustation</button></div>
+    </div>
+    ${deg ? (isMine ? `
+    <div class="card" id="myAvis" style="margin-top:12px">
+      <p class="who">Ma fiche (${esc(cfg.name)})</p>
+      <div class="field"><label for="dDate">Date de la dégustation</label><input id="dDate" type="date" value="${esc(deg.date||'')}"></div>
+      <div class="field"><label for="dLiq">Liquides ajoutés</label><input id="dLiq" value="${esc(deg.liquides||'')}" placeholder="ex. vin blanc 3 dl, kirsch 2 cl"></div>
+      <div class="quick">${LIQUIDES.map(x => `<button type="button" data-add="dLiq">${esc(x)}</button>`).join('')}</div>
+      <div class="field"><label for="dAjo">Aliments ajoutés</label><input id="dAjo" value="${esc(deg.ajouts||'')}" placeholder="ex. ail, poivre, pain de campagne"></div>
+      <div class="quick">${AJOUTS.map(x => `<button type="button" data-add="dAjo">${esc(x)}</button>`).join('')}</div>
+      <p class="hint" id="dProf">Profil : ${esc(profLabel(profKey(deg)))}</p>
+      ${CRIT.map(c => `<div class="crit"><span>${c.l}</span>${rateHtml(deg[c.k] || 0, `data-crit="${c.k}"`)}</div>`).join('')}
+      <div class="crit"><span>On la rachète ?</span><div class="yn">${[['oui', true, '👍 Oui'], ['non', false, '👎 Non']].map(([k, v, l]) => `<button type="button" data-rachat="${k}" class="${deg.rachat === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="field"><label for="dCom">Mon commentaire</label><textarea id="dCom" rows="3" placeholder="Texture, goût, avec quoi on l’a mangée…">${esc(deg.commentaire || '')}</textarea></div>
+      <div class="actions"><button class="btn ghost small" type="button" data-dupdeg>⧉ Dupliquer pour une nouvelle dégustation</button><button class="btn danger small" type="button" data-deldeg>Supprimer</button></div>
+    </div>` : `
+    <div class="card" style="margin-top:12px">
+      <p class="who">Fiche de ${esc(deg.nom || deg.who)} · ${esc(fmtDate(deg.date))}</p>
+      ${deg.liquides ? `<div class="crit"><span>Liquides</span><b>${esc(deg.liquides)}</b></div>` : ''}
+      ${deg.ajouts ? `<div class="crit"><span>Ajouts</span><b>${esc(deg.ajouts)}</b></div>` : ''}
+      <div class="crit"><span>Profil</span><b>${esc(profLabel(profKey(deg)))}</b></div>
+      ${avisReadHtml(deg)}
+      <div class="actions"><button class="btn ghost small" type="button" data-dupdeg>⧉ Faire la même (copier dans ma fiche)</button></div>
+    </div>`) : ''}
+
+    <h3>Prix</h3>
+    <div class="card">
+      ${ach.length ? ach.map(a => `<div class="crit pricerow" data-editach="${esc(a.key)}"><span>${esc(shortDate(a.date))}${a.magasin ? ' · ' + esc(a.magasin) : ''}<br><small class="hint">${per100Of(a, f) ? esc(chf(per100Of(a, f))) + ' /100 g' : ''}${a.by ? ' · noté par ' + esc(a.by) : ''}</small></span><span><b>${esc(chf(num(a.prix)))}</b> ✏️ <button class="close small" type="button" data-delach="${esc(a.key)}" aria-label="Supprimer ce prix">✕</button></span></div>`).join('') : '<p class="hint" style="margin:0">Aucun prix pour l’instant.</p>'}
+      <form id="aForm" class="addprice" autocomplete="off">
+        <div class="row3">
+          <div class="field"><label for="aPrix">Prix (CHF)</label><input id="aPrix" inputmode="decimal" placeholder="${esc(la ? la.prix : '12.90')}" required></div>
+          <div class="field"><label for="aPoids">Poids (g)</label><input id="aPoids" inputmode="decimal" placeholder="${esc(f.poids || '800')}"></div>
+          <div class="field"><label for="aDate">Date</label><input id="aDate" type="date" value="${today()}"></div>
+        </div>
+        <div class="field"><label for="aMag">Magasin</label><input id="aMag" list="shops2" value="${esc(shopOf(f))}"><datalist id="shops2">${[...new Set(alive().flatMap(x => achatsOf(x).map(a => a.magasin)).filter(Boolean))].sort().map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>
+        <div class="actions"><button class="btn ghost" type="submit" id="aBtn">＋ Ajouter ce prix</button></div>
+      </form>
+    </div>
+    ${evo ? `<h3>Évolution</h3>${evo}` : ''}
+    <div class="actions"><button class="btn ghost" type="button" data-edit>✏️ Modifier les infos</button><button class="btn ghost" type="button" data-dupfiche>⧉ Dupliquer la fiche</button></div>
+    <div class="actions"><button class="btn danger" type="button" data-delete>Supprimer la fiche</button></div>
+  `, {type:'detail', id, deg: dk});
+  hydratePhotos($('#sheet'));
+  const sh = $('#sheet');
+  let editAch = null;
+  const cur = () => (D().fondues[id].degustations || {})[dk];
+  const saveDeg = patch => { const d = cur(); if (!d || d.who !== me()) return; Object.assign(d, patch, {nom: cfg.name, at: Date.now()}); dataFile.changed(); };
+  const redraw = () => { const top = sh.scrollTop; openDetail(id, dk); $('#sheet').scrollTop = top; };
+  const showProf = () => { const el = $('#dProf'); if (el) el.textContent = 'Profil : ' + profLabel(profKey({liquides: $('#dLiq').value, ajouts: $('#dAjo').value})); };
+  sh.onclick = async e => {
+    if (e.target.closest('[data-close]') && !e.target.closest('[data-delach]')) return closeSheet();
+    const r = e.target.closest('[data-crit] button');
+    if (r) { const k = r.parentElement.dataset.crit, v = +r.dataset.v; saveDeg({[k]: cur()[k] === v ? null : v}); return redraw(); }
+    const y = e.target.closest('[data-rachat]');
+    if (y) { const v = y.dataset.rachat === 'oui'; saveDeg({rachat: cur().rachat === v ? null : v}); return redraw(); }
+    const dg = e.target.closest('[data-deg]'); if (dg) return openDetail(id, dg.dataset.deg);
+    if (e.target.closest('[data-newdeg]')) { const k = myTasting(D().fondues[id]); dataFile.changed(); toast('Nouvelle fiche de dégustation : donne ta note !'); return openDetail(id, k); }
+    const qa = e.target.closest('[data-add]');
+    if (qa) { const inp = $('#' + qa.dataset.add); const parts = inp.value.split(',').map(x => x.trim()).filter(Boolean); if (!parts.some(x => keyOf(x).startsWith(keyOf(qa.textContent)))) parts.push(qa.textContent.toLowerCase()); inp.value = parts.join(', '); saveDeg({[inp.id === 'dLiq' ? 'liquides' : 'ajouts']: inp.value}); showProf(); return; }
+    if (e.target.closest('[data-dupdeg]')) {
+      const k = myTasting(D().fondues[id], cur());
+      dataFile.changed(); toast('Copié dans une nouvelle fiche à toi (liquides et ajouts repris) : donne ta note !'); return openDetail(id, k);
+    }
+    if (e.target.closest('[data-dupfiche]')) {
+      const src = D().fondues[id], nid = uid(), now = Date.now(), la2 = lastAchat(src), mineL = degusOf(src).filter(t => t.who === me()), last = mineL[mineL.length-1] || degusOf(src).pop();
+      const copy = {id: nid, nom: src.nom + ' (copie)', marque: src.marque || '', magasin: shopOf(src), type: src.type || '', format: src.format || '', poids: src.poids || '', portions: src.portions || '', notes: src.notes || '',
+        createdAt: now, createdBy: cfg.name, updatedAt: now, updatedBy: cfg.name, photos: {}, achats: {}, degustations: {}};
+      if (la2) copy.achats['a' + uid()] = {date: today(), prix: la2.prix, poids: la2.poids || '', magasin: la2.magasin || '', at: now, by: cfg.name};
+      myTasting(copy, last);
+      D().fondues[nid] = copy; dataFile.changed(); toast('Fiche dupliquée : modifie ce qui change'); return openEdit(nid);
+    }
+    const ea = e.target.closest('[data-editach]');
+    if (ea && !e.target.closest('[data-delach]')) {
+      const a = D().fondues[id].achats[ea.dataset.editach]; editAch = ea.dataset.editach;
+      $('#aPrix').value = a.prix || ''; $('#aPoids').value = a.poids || ''; $('#aDate').value = a.date || ''; $('#aMag').value = a.magasin || '';
+      $('#aBtn').textContent = 'Enregistrer ce prix'; $('#aForm').scrollIntoView({block:'center', behavior:'smooth'}); return;
+    }
+    if (e.target.closest('[data-deldeg]')) {
+      const d = cur(); d.del = true; d.at = Date.now(); dataFile.changed(); openDetail(id);
+      return toast('Dégustation supprimée', () => { const d2 = D().fondues[id].degustations[dk]; d2.del = false; d2.at = Date.now(); dataFile.changed(); openDetail(id, dk); });
+    }
+    const da = e.target.closest('[data-delach]');
+    if (da) {
+      const a = D().fondues[id].achats[da.dataset.delach]; a.del = true; a.at = Date.now(); dataFile.changed(); openDetail(id);
+      return toast('Prix supprimé', () => { a.del = false; a.at = Date.now(); dataFile.changed(); openDetail(id); });
+    }
+    const v = e.target.closest('[data-view]');
+    if (v) { const u = await photoURL(v.dataset.view); if (u) openViewer(u); return; }
+    if (e.target.closest('[data-edit]')) return openEdit(id);
+    if (e.target.closest('[data-delete]')) {
+      const c = D().fondues[id]; c.deleted = true; c.updatedAt = Date.now(); dataFile.changed(); closeSheet();
+      toast('Fiche supprimée', () => { const c2 = D().fondues[id]; c2.deleted = false; c2.updatedAt = Date.now(); dataFile.changed(); });
+    }
+  };
+  let comTimer = null;
+  const fieldOf = idf => ({dCom: 'commentaire', dLiq: 'liquides', dAjo: 'ajouts'})[idf];
+  sh.oninput = e => {
+    const k = fieldOf(e.target.id); if (!k) return;
+    if (k !== 'commentaire') showProf();
+    clearTimeout(comTimer); const v = e.target.value; comTimer = setTimeout(() => saveDeg({[k]: v.trim()}), 800);
+  };
+  $('#aForm').onsubmit = e => {
+    e.preventDefault();
+    const prix = $('#aPrix').value.trim().replace(',', '.'); if (!num(prix)) { $('#aPrix').focus(); return; }
+    const c = D().fondues[id]; c.achats = c.achats || {};
+    const k = editAch || ('a' + uid()), old = c.achats[k] || {};
+    c.achats[k] = {...old, date: $('#aDate').value || today(), prix, poids: $('#aPoids').value.trim().replace(',', '.'), magasin: $('#aMag').value.trim(), at: Date.now(), by: old.by || cfg.name};
+    delete c.achats[k].key;
+    dataFile.changed(); toast(editAch ? 'Prix modifié' : 'Prix ajouté'); openDetail(id);
+  };
+  sh.onchange = async e => {
+    const k = fieldOf(e.target.id); if (k) { clearTimeout(comTimer); saveDeg({[k]: e.target.value.trim()}); return; }
+    if (e.target.id === 'dDate') { saveDeg({date: e.target.value}); return; }
+    if (e.target.id === 'dPhotos') {
+      const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+      toast(files.length > 1 ? 'Ajout des photos…' : 'Ajout de la photo…');
+      for (const file of files) {
+        try { const path = await addPhoto(file, id); const c = D().fondues[id]; c.photos = c.photos || {}; c.photos[path] = {at: Date.now(), by: cfg.name}; }
+        catch(err) { toast('Cette image n’a pas pu être lue.'); }
+      }
+      dataFile.changed(); openDetail(id);
+    }
+  };
+}
+
+/* ---------- Création / modification ---------- */
+function openEdit(id){
+  const isNew = !id;
+  const fid = id || uid();
+  const f = isNew ? {id: fid} : D().fondues[id];
+  const photos = isNew ? [] : photosOf(f);
+  const newPhotos = [];
+  const shops = [...new Set(alive().flatMap(x => [x.magasin, ...achatsOf(x).map(a => a.magasin)]).map(s => (s||'').trim()).filter(Boolean))].sort();
+  const brands = [...new Set(alive().map(x => (x.marque||'').trim()).filter(Boolean))].sort();
+  const opt = (list, sel) => '<option value="">—</option>' + list.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  openSheet(`
+    <div class="sheethead"><h2>${isNew ? 'Nouvelle fondue' : 'Modifier la fiche'}</h2><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
+    <form id="eForm" autocomplete="off">
+      <label class="btn filebtn" style="width:100%">📷 Photo de l’emballage : remplir automatiquement<input type="file" accept="image/*" id="eScan" hidden></label>
+      <p class="hint" id="eScanMsg">${aiKey() ? 'Le code-barres et l’étiquette sont lus pour préremplir la fiche.' : 'Le code-barres est lu (Open Food Facts). Ajoute une clé IA gratuite dans ⚙ Réglages pour lire aussi l’étiquette.'}</p>
+      <div class="field"><label for="eNom">Nom du produit</label><input id="eNom" required value="${esc(f.nom||'')}" placeholder="ex. Fondue moitié-moitié" autocapitalize="sentences"></div>
+      <div class="field"><label for="eMarque">Marque</label><input id="eMarque" list="brands" value="${esc(f.marque||'')}" placeholder="ex. Gerber, Migros, fromagerie du village"><datalist id="brands">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></div>
+      ${isNew ? `<div class="field"><label for="eMag">Où la trouver</label><input id="eMag" list="shops" placeholder="ex. Coop Bulle, laiterie de…"><datalist id="shops">${shops.map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>` : ''}
+      <div class="row2">
+        <div class="field"><label for="eType">Type</label><select id="eType">${opt(TYPES, f.type)}</select></div>
+        <div class="field"><label for="eFormat">Format</label><select id="eFormat">${opt(FORMATS, f.format)}</select></div>
+      </div>
+      <div class="row3">
+        ${isNew ? `<div class="field"><label for="ePrix">Prix (CHF)</label><input id="ePrix" inputmode="decimal" placeholder="12.90"></div>` : ''}
+        <div class="field"><label for="ePoids">Poids (g)</label><input id="ePoids" inputmode="decimal" value="${esc(f.poids||'')}" placeholder="800"></div>
+        <div class="field"><label for="ePort">Portions</label><input id="ePort" inputmode="numeric" value="${esc(f.portions||'')}" placeholder="4"></div>
+      </div>
+      ${isNew ? `<p class="calc" id="eCalc"></p><div class="field"><label for="eDate">Dégustée le</label><input id="eDate" type="date" value="${today()}"></div>
+        <div class="field"><label for="eLiq">Liquides ajoutés</label><input id="eLiq" placeholder="ex. vin blanc 3 dl, kirsch 2 cl"></div>
+        <div class="field"><label for="eAjo">Aliments ajoutés</label><input id="eAjo" placeholder="ex. ail, poivre, pain de campagne"></div>` : `<p class="hint">Les prix et les dates de dégustation se gèrent dans la fiche, pour garder l’historique.</p>`}
+      <div class="field"><label for="eNotes">Notes (ingrédients ajoutés, vin, astuces…)</label><textarea id="eNotes" rows="3">${esc(f.notes||'')}</textarea></div>
+      <div class="field"><label>Photos</label></div><div class="photos" id="ePh">${photos.map(ph => `<div class="ph" data-photo="${esc(ph)}"><button class="del" type="button" data-delph="${esc(ph)}" aria-label="Retirer la photo">✕</button></div>`).join('')}<label class="ph add filebtn">📷<span>Ajouter des photos</span><input type="file" accept="image/*" multiple id="ePhotos" hidden></label></div>
+      <div class="actions"><button class="btn" type="submit">${isNew ? 'Créer la fiche' : 'Enregistrer'}</button></div>
+    </form>`, {type:'edit', id: fid});
+  hydratePhotos($('#sheet'));
+  const calc = () => { if (!isNew) return; const p = num($('#ePrix').value), g = num($('#ePoids').value), n = num($('#ePort').value); $('#eCalc').textContent = p && g ? `= ${chf(p/g*100)} aux 100 g · ${chf(p/g*1000)} le kilo${n ? ` · ${chf(p/n)} par personne` : ''}` : ''; };
+  calc();
+  const removed = new Set();
+  const sh = $('#sheet');
+  sh.oninput = e => { if (['ePrix','ePoids','ePort'].includes(e.target.id)) calc(); };
+  sh.onclick = e => {
+    if (e.target.closest('[data-close]')) return isNew ? closeSheet() : openDetail(id);
+    const d = e.target.closest('[data-delph]');
+    if (d) { e.preventDefault(); removed.add(d.dataset.delph); d.parentElement.remove(); }
+  };
+  const addPreview = path => { const el = document.createElement('div'); el.className = 'ph'; el.dataset.photo = path; $('#ePh').insertBefore(el, $('#ePh').lastElementChild); hydratePhotos($('#ePh')); };
+  sh.onchange = async e => {
+    if (e.target.id === 'eScan') {
+      const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+      $('#eScanMsg').textContent = '⏳ Lecture de la photo…';
+      try { const path = await addPhoto(file, fid); newPhotos.push(path); addPreview(path); } catch(err) {}
+      try {
+        const {fields, msg} = await prefillFromPhoto(file);
+        const set = (sel, v) => { const el = $(sel); if (el && v != null && v !== '' && !el.value.trim()) el.value = String(v); };
+        set('#eNom', fields.nom); set('#eMarque', fields.marque); set('#ePoids', num(fields.poids_g)); set('#ePort', parseInt(fields.portions) || null);
+        set('#ePrix', num(fields.prix_chf)); set('#eMag', fields.magasin); set('#eLiq', fields.liquides); set('#eAjo', fields.ajouts);
+        if (TYPES.includes(fields.type) && !$('#eType').value) $('#eType').value = fields.type;
+        if (FORMATS.includes(fields.format) && !$('#eFormat').value) $('#eFormat').value = fields.format;
+        calc(); $('#eScanMsg').textContent = msg;
+      } catch(err) { $('#eScanMsg').textContent = 'Cette photo n’a pas pu être lue. Remplis à la main.'; }
+      return;
+    }
+    if (e.target.id !== 'ePhotos') return;
+    const files = [...e.target.files]; e.target.value = '';
+    for (const file of files) {
+      try { const path = await addPhoto(file, fid); newPhotos.push(path); addPreview(path); }
+      catch(err) { toast('Cette image n’a pas pu être lue.'); }
+    }
+  };
+  $('#eForm').onsubmit = e => {
+    e.preventDefault();
+    const nom = $('#eNom').value.trim(); if (!nom) return;
+    const now = Date.now();
+    const cur = D().fondues[fid] || {id: fid, createdAt: now, createdBy: cfg.name, degustations: {}, achats: {}, photos: {}};
+    Object.assign(cur, {
+      nom, marque: $('#eMarque').value.trim(), type: $('#eType').value, format: $('#eFormat').value,
+      poids: $('#ePoids').value.trim().replace(',', '.'), portions: $('#ePort').value.trim(),
+      notes: $('#eNotes').value.trim(), updatedAt: now, updatedBy: cfg.name,
+    });
+    let deg;
+    if (isNew) {
+      const date = $('#eDate').value || today(), mag = $('#eMag').value.trim(), prix = $('#ePrix').value.trim().replace(',', '.');
+      cur.magasin = mag;
+      if (num(prix)) cur.achats['a' + uid()] = {date, prix, poids: cur.poids, magasin: mag, at: now, by: cfg.name};
+      deg = 'd' + uid(); cur.degustations[deg] = {who: me(), nom: cfg.name, date, liquides: $('#eLiq').value.trim(), ajouts: $('#eAjo').value.trim(), at: now};
+    }
+    cur.photos = cur.photos || {};
+    newPhotos.forEach((p, i) => cur.photos[p] = {at: now + i, by: cfg.name});
+    removed.forEach(p => { cur.photos[p] = {...(cur.photos[p]||{}), del: true, at: now}; });
+    D().fondues[fid] = cur; dataFile.changed();
+    toast(isNew ? 'Fiche créée : donne ta note !' : 'Fiche enregistrée');
+    openDetail(fid, deg);
+  };
+}
+
+/* ---------- Réglages ---------- */
+function openSettings(){
+  openSheet(`
+    <div class="sheethead"><h2>Réglages</h2><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
+    <div class="field"><label for="sName">Mon prénom</label><input id="sName" value="${esc(cfg.name)}"></div>
+    <div class="actions"><button class="btn" type="button" id="sSave">Enregistrer</button></div>
+    <h3>Lecture des étiquettes (optionnel)</h3>
+    <div class="field"><label for="sAi">Clé IA Gemini (gratuite)</label><input id="sAi" value="${esc(aiKey())}" placeholder="AIza…" autocapitalize="off" spellcheck="false"></div>
+    <p class="hint">${aiKey() ? '✅ Clé enregistrée : les photos d’emballage sont lues par l’IA (partagée avec les téléphones reliés).' : 'Sans clé, seul le code-barres est lu.'} Tu peux reprendre la clé de l’app recettes, ou <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">créer une clé gratuite</a>.</p>
+    <div class="actions"><button class="btn ghost" type="button" id="sAiSave">Enregistrer la clé</button></div>
+    <h3>Ton collègue</h3>
+    <div class="actions"><button class="btn ghost" type="button" id="sInvite">📨 Inviter quelqu’un</button></div>
+    <h3>Téléphones reliés</h3>
+    <div class="devices">${devicesHtml()}</div>
+    <h3>Accès</h3>
+    <p class="hint">Si l’app affiche « Jeton refusé », le jeton a expiré : crée-en un nouveau (voir la page de premier lancement) puis renvoie une invitation.</p>
+    <div class="actions"><button class="btn danger" type="button" id="sOut">Changer de jeton d’accès</button></div>
+    <p class="ver">Nos fondues · version ${APP_VERSION}</p>`, {type:'settings'});
+  $('#sheet').onclick = e => {
+    if (e.target.closest('[data-close]')) return closeSheet();
+    if (e.target.id === 'sSave') { const n = $('#sName').value.trim(); if (n && n !== cfg.name) { cfg.name = n; saveCfg(); noteDevice(); } closeSheet(); toast('Enregistré'); }
+    if (e.target.id === 'sInvite') openInvite();
+    if (e.target.id === 'sAiSave') { const k = $('#sAi').value.trim(); if (k !== aiKey()) { D().config = {...(D().config || {}), geminiKey: k, updatedAt: Date.now()}; dataFile.changed(); } toast(k ? 'Clé enregistrée' : 'Clé retirée'); openSettings(); }
+    if (e.target.id === 'sOut') { closeSheet(); showSetup(true); }
+  };
+}
+
+/* ---------- Invitation ---------- */
+/* Encodeur QR : QRCode for JavaScript, (c) 2009 Kazuhiko Arase, licence MIT (via qrcode-terminal, Apache-2.0) */
+var QRLib=(function(){var M={};function require(p){return M[p.replace('./','')];}
+(function(){M["QRMode"] = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+})();
+(function(){M["QRErrorCorrectLevel"] = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+})();
+(function(){M["QRMaskPattern"] = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+})();
+(function(){var QRMath = {
+
+	glog : function(n) {
+	
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		
+		return QRMath.LOG_TABLE[n];
+	},
+	
+	gexp : function(n) {
+	
+		while (n < 0) {
+			n += 255;
+		}
+	
+		while (n >= 256) {
+			n -= 255;
+		}
+	
+		return QRMath.EXP_TABLE[n];
+	},
+	
+	EXP_TABLE : new Array(256),
+	
+	LOG_TABLE : new Array(256)
+
+};
+	
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+M["QRMath"] = QRMath;
+
+})();
+(function(){var QRMath = require('./QRMath');
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+	
+	getLength : function() {
+		return this.num.length;
+	},
+	
+	multiply : function(e) {
+	
+		var num = new Array(this.getLength() + e.getLength() - 1);
+	
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+	
+		return new QRPolynomial(num, 0);
+	},
+	
+	mod : function(e) {
+	
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+	
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+	
+		var num = new Array(this.getLength() );
+		
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+	
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+M["QRPolynomial"] = QRPolynomial;
+
+})();
+(function(){function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	
+	getLengthInBits : function() {
+		return this.length;
+	},
+	
+	putBit : function(bit) {
+	
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+	
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+	
+		this.length++;
+	}
+};
+
+M["QRBitBuffer"] = QRBitBuffer;
+
+})();
+(function(){var QRMode = require('./QRMode');
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+	
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+M["QR8bitByte"] = QR8bitByte;
+
+})();
+(function(){var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4		
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	
+	// 7		
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	
+	// 10		
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+	
+	var list = [];
+	
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+M["QRRSBlock"] = QRRSBlock;
+
+})();
+(function(){var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+        
+        switch (maskPattern) {
+            
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+        
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+
+        
+        // LEVEL1
+        
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+        
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;       
+    }
+
+};
+
+M["QRUtil"] = QRUtil;
+
+})();
+(function(){//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of 
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+	
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	
+	makeImpl : function(test, maskPattern) {
+		
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		
+		for (var row = 0; row < this.moduleCount; row++) {
+			
+			this.modules[row] = new Array(this.moduleCount);
+			
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+	
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+	
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+	
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+		
+		for (var r = -1; r <= 7; r++) {
+			
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			
+			for (var c = -1; c <= 7; c++) {
+				
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	
+	getBestMaskPattern : function() {
+	
+		var minLostPoint = 0;
+		var pattern = 0;
+	
+		for (var i = 0; i < 8; i++) {
+			
+			this.makeImpl(true, i);
+	
+			var lostPoint = QRUtil.getLostPoint(this);
+	
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+	
+		return pattern;
+	},
+	
+	createMovieClip : function(target_mc, instance_name, depth) {
+	
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+	
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+			
+			var y = row * cs;
+			
+			for (var col = 0; col < this.modules[row].length; col++) {
+	
+				var x = col * cs;
+				var dark = this.modules[row][col];
+			
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+		
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+	
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	
+	setupPositionAdjustPattern : function() {
+	
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		
+		for (var i = 0; i < pos.length; i++) {
+		
+			for (var j = 0; j < pos.length; j++) {
+			
+				var row = pos[i];
+				var col = pos[j];
+				
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				
+				for (var r = -2; r <= 2; r++) {
+				
+					for (var c = -2; c <= 2; c++) {
+					
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	
+	setupTypeNumber : function(test) {
+	
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+	
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+	
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	
+	setupTypeInfo : function(test, maskPattern) {
+	
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+	
+		// vertical		
+		for (var v = 0; v < 15; v++) {
+	
+			mod = (!test && ( (bits >> v) & 1) === 1);
+	
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+	
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+	
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+	
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+	
+	},
+	
+	mapData : function(data, maskPattern) {
+		
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+	
+			if (col === 6) col--;
+	
+			while (true) {
+	
+				for (var c = 0; c < 2; c++) {
+					
+					if (this.modules[row][col - c] === null) {
+						
+						var dark = false;
+	
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+	
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+	
+						if (mask) {
+							dark = !dark;
+						}
+						
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+	
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+								
+				row += inc;
+	
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+		
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	
+	var buffer = new QRBitBuffer();
+	
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+	
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		
+		dcdata[r] = new Array(dcCount);
+		
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+	
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+M["index"] = QRCode;
+})();
+return {QRCode:M['index'], L:M['QRErrorCorrectLevel']};})();
+function makeInvite(){ return 'NF1:' + cfg.token; }
+// accepte : le message complet, le code NF1:…, ou un jeton github_pat_… / ghp_…
+function readInvite(text){
+  const t = String(text || '').trim();
+  const d = t.match(/NF1:((?:github_pat_|gh[pousr]_)[A-Za-z0-9_]{20,})/);
+  if (d) return {token: d[1]};
+  const p = t.match(/\b(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,})\b/);
+  return p ? {token: p[1]} : null;
+}
+function drawQR(canvas, text){
+  const q = new QRLib.QRCode(-1, QRLib.L.M); q.addData(text); q.make();
+  const n = q.getModuleCount(), pad = 4, s = 8, W = (n + pad*2) * s;
+  canvas.width = W; canvas.height = W; const c = canvas.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, W); c.fillStyle = '#111';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) c.fillRect((k+pad)*s, (r+pad)*s, s, s);
+}
+let jsqrLoading = null;
+function loadJsQR(){
+  if (window.jsQR) return Promise.resolve();
+  if (!jsqrLoading) jsqrLoading = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'; sc.onload = res; sc.onerror = () => { jsqrLoading = null; rej(new Error('script')); }; document.head.appendChild(sc); });
+  return jsqrLoading;
+}
+async function scanQRFromFile(file){
+  const blob = await shrink(file, 1200, 0.95);
+  const bmp = await createImageBitmap(blob);
+  if ('BarcodeDetector' in window) {
+    try { const det = new BarcodeDetector({formats:['qr_code']}); const codes = await det.detect(bmp); if (codes && codes[0]) return codes[0].rawValue; } catch(e) {}
+  }
+  await loadJsQR();
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+  const ctx = c.getContext('2d'); ctx.drawImage(bmp, 0, 0);
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  const res = window.jsQR(img.data, c.width, c.height);
+  return res ? res.data : null;
+}
+function inviteMessage(){
+  return `Rejoins notre app « Nos fondues » :\n1. Sur Android, ouvre ${APP_URL} dans Chrome, puis menu ⋮ → « Installer l’application » (ou « Ajouter à l’écran d’accueil »). Sur iPhone : Safari → Partager → « Sur l’écran d’accueil ».\n2. Ouvre l’app, entre ton prénom et colle tout ce message dans « Invitation reçue ».\n\n${makeInvite()}\n\n(Ce code donne accès à nos fiches : ne le transmets à personne d’autre.)`;
+}
+function openInvite(){
+  const msg = inviteMessage();
+  openSheet(`<div class="sheethead"><h2>Inviter quelqu’un</h2><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
+    <p class="hint">Envoie le message par WhatsApp. Ou, sur l’autre téléphone, au premier lancement : « Scanner le QR code d’invitation » et photographie ce code.</p>
+    <div class="qrbox"><canvas id="invQR" aria-label="QR code d’invitation"></canvas></div>
+    <div class="actions"><a class="btn" id="invWa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Envoyer par WhatsApp</a></div>
+    <div class="actions"><button class="btn ghost" type="button" id="invCopy">Copier l’invitation</button><button class="btn ghost" type="button" id="invShare">Partager…</button></div>
+    <p class="hint">⚠️ L’invitation contient la clé d’accès à vos fiches. Envoie-la seulement à la personne concernée.</p>`, {type:'invite'});
+  try { drawQR($('#invQR'), makeInvite()); } catch(e) { $('#invQR').replaceWith(Object.assign(document.createElement('p'), {className:'hint', textContent:'Le QR code n’a pas pu être affiché. Utilise WhatsApp ou Copier.'})); }
+  if (!navigator.share) $('#invShare').remove();
+  $('#sheet').onclick = async e => {
+    if (e.target.closest('[data-close]')) return closeSheet();
+    if (e.target.id === 'invCopy') { try { await navigator.clipboard.writeText(msg); toast('Invitation copiée'); } catch(err) { toast('La copie n’est pas permise ici : utilise WhatsApp.'); } }
+    if (e.target.id === 'invShare') { try { await navigator.share({text: msg}); } catch(err) {} }
+  };
+}
+
+/* ---------- Premier lancement ---------- */
+function saveCfg(){ try{ localStorage.setItem(KEY_CFG, JSON.stringify(cfg)); }catch(e){} }
+function showSetup(force){
+  $('#setup').hidden = false; $('#app').hidden = true;
+  $('#suName').value = cfg.name || '';
+  $('#suToken').value = force ? '' : (cfg.token || '');
+  $('#suMsg').textContent = '';
+}
+$('#setupForm').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('#suName').value.trim();
+  if (!name) { $('#suMsg').textContent = 'Indique ton prénom.'; return; }
+  const inv = readInvite($('#suToken').value);
+  if (!inv) { $('#suMsg').textContent = $('#suToken').value.trim() ? 'Je ne reconnais pas cette invitation. Colle le message en entier, ou scanne le QR code.' : 'Colle l’invitation reçue, ou scanne le QR code.'; return; }
+  const token = inv.token;
+  $('#suMsg').textContent = 'Vérification…';
+  try {
+    const r = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}`, {headers:{'Authorization':'Bearer '+token, 'Accept':'application/vnd.github+json'}, cache:'no-store'});
+    if (!r.ok) { $('#suMsg').textContent = r.status === 401 ? 'Ce jeton est refusé par GitHub. Vérifie que tu l’as copié en entier.' : r.status === 404 ? 'GitHub ne trouve pas le dépôt app-fondue-data avec ce jeton. Vérifie que ce dépôt est bien choisi dans « Repository access » du jeton.' : 'GitHub a répondu une erreur (' + r.status + '). Réessaie dans un instant.'; return; }
+    const j = await r.json();
+    if (!j.permissions || !j.permissions.push) { $('#suMsg').textContent = 'Le jeton peut lire mais pas écrire. Mets « Contents » sur « Read and write ».'; return; }
+  } catch(err) { $('#suMsg').textContent = 'Pas de connexion internet. Réessaie quand tu as du réseau.'; return; }
+  cfg = {...cfg, token, name}; saveCfg();
+  FILES.forEach(f => { f.sha = null; f.etag = null; });
+  $('#setup').hidden = true; $('#app').hidden = false;
+  state.status = 'idle'; render(); pullAll(); startPolling();
+};
+$('#suScan').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('#suMsg').textContent = 'Lecture du QR code…';
+  try {
+    const txt = await scanQRFromFile(f);
+    if (txt && readInvite(txt)) { $('#suToken').value = txt; $('#suMsg').textContent = $('#suName').value.trim() ? 'Invitation lue. Touche « Relier ce téléphone ».' : 'Invitation lue. Indique ton prénom puis touche « Relier ce téléphone ».'; }
+    else $('#suMsg').textContent = 'Aucun QR code d’invitation trouvé sur cette photo. Réessaie bien en face, ou colle le message.';
+  } catch(err) { $('#suMsg').textContent = 'Lecture impossible (internet nécessaire la première fois). Colle plutôt le message d’invitation.'; }
+};
+
+/* ---------- Événements ---------- */
+$('#list').onclick = e => { const b = e.target.closest('[data-open]'); if (b) openDetail(b.dataset.open); };
+$('#sorts').onclick = e => { const b = e.target.closest('[data-sort]'); if (!b) return; state.sort = b.dataset.sort; try { localStorage.setItem(KEY_SORT, state.sort); } catch(e){} render(); };
+$('#q').oninput = e => { state.q = e.target.value; render(); };
+$('#addBtn').onclick = () => openEdit(null);
+$('#openSettings').onclick = openSettings;
+$('#openStats').onclick = openStats;
+$('#status').onclick = () => { if (state.status === 'auth') showSetup(true); else { FILES.forEach(f => f.etag = null); pullAll(); toast({ok:'Tout est synchronisé', saving:'Envoi en cours…', offline:'Hors ligne : tout est gardé sur le téléphone'}[state.status] || 'Connexion…'); } };
+$('#toastUndo').onclick = () => { if (undoFn) undoFn(); undoFn = null; $('#toast').hidden = true; };
+$('#scrim').onclick = e => { if (e.target.id === 'scrim') closeSheet(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (viewerOpen) closeViewer(); else if (sheetOpen) closeSheet(); } });
+
+/* ---------- Démarrage ---------- */
+if (window.Capacitor) document.documentElement.classList.add('apk');
+// Sur Android (APK), l'app peut s'afficher sous la barre d'état et la barre de navigation : on réserve leur place
+function fitInsets(){
+  const de = document.documentElement;
+  const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+  document.body.appendChild(probe); const cs = getComputedStyle(probe);
+  const envTop = parseFloat(cs.paddingTop) || 0, envBot = parseFloat(cs.paddingBottom) || 0; probe.remove();
+  const fullBleed = de.classList.contains('apk') && Math.abs(screen.height - window.innerHeight) < 24;
+  const top = envTop || (fullBleed ? 32 : 0), bottom = envBot || (fullBleed ? 48 : 0);
+  de.style.setProperty('--top-inset', top + 'px'); de.style.setProperty('--bottom-inset', bottom + 'px');
+  de.classList.toggle('edge', de.classList.contains('apk') && (top > 0 || bottom > 0));
+}
+fitInsets(); window.addEventListener('resize', fitInsets);
+try{ const c = JSON.parse(localStorage.getItem(KEY_CFG)); if (c) cfg = c; }catch(e){}
+try{ const s = localStorage.getItem(KEY_SORT); if (SORTS.some(x => x.k === s)) state.sort = s; }catch(e){}
+$('#ver').textContent = 'Nos fondues · version ' + APP_VERSION;
+IDB.get(PENDING_KEY).then(l => { pendingCount = (l||[]).length; }).catch(() => {});
+dataFile.load().then(() => {
+  if (!cfg.token) showSetup(false);
+  else { $('#app').hidden = false; render(); pullAll(); startPolling(); }
+});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+// Version web : se met à jour seule quand une nouvelle version est publiée
+async function webUpdate(){
+  if (IS_APK) return;
+  try {
+    const t = await (await fetch('index.html?v=' + Date.now(), {cache:'no-store'})).text();
+    const m = t.match(/APP_VERSION = '([\d.]+)'/); if (!m || cmpVer(m[1], APP_VERSION) <= 0) return;
+    if (sessionStorage.getItem('fd-upd') === m[1]) return;
+    sessionStorage.setItem('fd-upd', m[1]);
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update().catch(()=>{});
+    if (!sheetOpen) location.reload();
+  } catch(e){}
+}
+setTimeout(webUpdate, 3000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') webUpdate(); });
+</script>
+</body>
+</html>
