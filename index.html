@@ -36,9 +36,11 @@ button{cursor:pointer}
 
 header{position:sticky;top:0;z-index:5;background:linear-gradient(160deg,var(--h1) 0%,var(--h2) 55%,var(--h3) 100%);color:#fff;padding:max(10px, calc(env(safe-area-inset-top) + 6px)) 16px 12px;border-radius:0 0 22px 22px;box-shadow:0 6px 20px rgba(142,42,27,.25)}
 html.edge header{padding-top:calc(var(--top-inset) + 6px)}
-.hwrap{max-width:560px;margin:0 auto;display:grid;gap:10px}
+.hwrap{max-width:560px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.top h1{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.topr{flex:none}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-h1{font-family:var(--display);font-weight:900;font-size:28px;margin:0;letter-spacing:-.01em}
+h1{font-family:var(--display);font-weight:900;font-size:clamp(20px,6.4vw,28px);white-space:nowrap;margin:0;letter-spacing:-.01em}
 .topr{display:flex;gap:8px}
 .iconbtn{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:12px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:19px}
 .status .dot{width:12px;height:12px;border-radius:50%;background:#fff;opacity:.7;display:block}
@@ -47,9 +49,9 @@ h1{font-family:var(--display);font-weight:900;font-size:28px;margin:0;letter-spa
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .search{display:flex;gap:8px}
 .search input{flex:1;min-width:0;border:0;border-radius:14px;padding:11px 14px;background:#fff;color:var(--ink);font-weight:600}
-.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips::-webkit-scrollbar{display:none}
-.chip{border:0;white-space:nowrap;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:800;background:rgba(255,255,255,.18);color:#fff}
+.chip{border:0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:800;background:rgba(255,255,255,.18);color:#fff}
 .chip[aria-pressed="true"]{background:#fff;color:var(--accent)}
 
 .wrap{max-width:560px;margin:0 auto;padding:14px 16px calc(110px + env(safe-area-inset-bottom))}
@@ -89,21 +91,25 @@ html.edge .scrim{top:var(--top-inset);bottom:var(--bottom-inset)}
 .sheet{background:var(--bg);width:100%;max-width:600px;max-height:92%;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));overscroll-behavior:contain}
 .sheet h2{font-family:var(--display);font-weight:900;font-size:24px;margin:0 0 2px;line-height:1.15}
 .sheet h3{font-size:16px;font-weight:900;margin:18px 0 8px}
-.sheethead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sheethead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;position:sticky;top:-18px;z-index:3;background:var(--bg);margin:-18px -16px 0;padding:18px 16px 8px;border-bottom:1px solid transparent}
+.sheethead h2{overflow-wrap:anywhere;min-width:0}
 .close{border:0;background:var(--line);border-radius:12px;width:38px;height:38px;flex:none;font-size:18px}
 .hint{color:var(--muted);font-size:14px;font-weight:600}
 .field{display:grid;gap:4px;margin-top:10px}
 .field label{font-size:14px;font-weight:800;color:var(--muted)}
 .field input,.field select,.field textarea{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;font-weight:600;width:100%;min-width:0}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.field label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crit>span:first-child{min-width:0}
 .calc{margin-top:8px;font-weight:800;color:var(--accent)}
 
 .photos{display:flex;gap:8px;overflow-x:auto;margin:12px -16px 0;padding:0 16px;scrollbar-width:none}
 .photos::-webkit-scrollbar{display:none}
 .ph{flex:none;width:200px;height:150px;border-radius:14px;background:var(--cheese-soft) center/cover no-repeat;border:0;position:relative;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;font-weight:700}
 .ph.has{font-size:0}
-.ph.add{width:120px;background:var(--accent-soft);color:var(--accent);font-size:15px;font-weight:900;flex-direction:column;gap:4px}
+.ph.add{width:130px;background:var(--accent-soft);color:var(--accent);font-size:14px;font-weight:900;flex-direction:column;gap:4px;text-align:center;line-height:1.2;padding:10px;cursor:pointer}
+.ph.add span{display:block;max-width:100%;overflow-wrap:anywhere}
 .ph .del{position:absolute;top:6px;right:6px;border:0;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;width:30px;height:30px;font-size:15px}
 .ph.has .del{font-size:15px}
 .info{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -115,7 +121,8 @@ html.edge .scrim{top:var(--top-inset);bottom:var(--bottom-inset)}
 .crit:first-of-type{border-top:0}
 .crit span{font-weight:700}
 .rate{display:flex;gap:2px}
-.rate button{border:0;background:none;font-size:27px;line-height:1;padding:2px 3px;color:#E4D8C4}
+.rate{flex:none}
+.rate button{border:0;background:none;font-size:clamp(22px,7vw,27px);line-height:1;padding:2px 2px;color:#E4D8C4}
 .rate button.on{color:var(--cheese)}
 .yn{display:flex;gap:6px}
 .yn button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-weight:800;font-size:14px}
@@ -145,7 +152,7 @@ html.edge .setup{padding-top:calc(var(--top-inset) + 20px)}
 .qrbox canvas{width:min(260px,70vw);height:auto;image-rendering:pixelated;border-radius:12px}
 .devices{display:grid;gap:4px;font-weight:700}
 .devices .old{color:var(--warn)}
-.chips.light{margin:0 -16px 10px;flex-wrap:nowrap}
+.chips.light{margin:0 0 10px}
 .chips.light .chip{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(80,50,20,.08)}
 .chips.light .chip[aria-pressed="true"]{background:var(--accent);color:#fff}
 .chips.light .chip.add{background:var(--accent-soft);color:var(--accent)}
@@ -175,6 +182,7 @@ html.edge .setup{padding-top:calc(var(--top-inset) + 20px)}
 .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .filters .chips.light{margin-left:0;margin-right:0;padding:0;flex-wrap:wrap}
 .quickphoto{border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:900}
+@media (max-width:359px){ .iconbtn{width:36px;height:36px;font-size:17px} .topr{gap:6px} header{padding-left:12px;padding-right:12px} }
 </style>
 </head>
 <body>
@@ -260,7 +268,7 @@ const AJOUTS = ['Ail', 'Poivre', 'Muscade', 'Pain', 'Pommes de terre', 'Champign
 const FORMATS = ['Prête à chauffer', 'Mélange à râper', 'Fromage à la coupe', 'Maison'];
 const SORTS = [
   {k:'note', l:'⭐ Meilleures'},
-  {k:'prix', l:'💰 Moins chères /100 g'},
+  {k:'prix', l:'💰 Prix /100 g'},
   {k:'recent', l:'🕒 Récentes'},
   {k:'nom', l:'🔤 Nom'},
 ];
@@ -891,7 +899,7 @@ function fillFondue(f, fields){
 function rateHtml(val, attrs){ return `<div class="rate" ${attrs}>${[1,2,3,4,5].map(n => `<button type="button" data-v="${n}" class="${val >= n ? 'on' : ''}" aria-label="${n} sur 5">★</button>`).join('')}</div>`; }
 function avisReadHtml(a){
   return `${CRIT.map(c => `<div class="crit"><span>${c.l}</span><span>${starsHtml(a[c.k] >= 1 ? a[c.k] : null)}</span></div>`).join('')}
-    ${a.rachat != null ? `<div class="crit"><span>On la rachète ?</span><b>${a.rachat ? '👍 Oui' : '👎 Non'}</b></div>` : ''}
+    ${a.rachat != null ? `<div class="crit"><span>On la rachète&nbsp;?</span><b>${a.rachat ? '👍 Oui' : '👎 Non'}</b></div>` : ''}
     ${a.commentaire ? `<p class="quote">« ${esc(a.commentaire)} »</p>` : ''}`;
 }
 function myTasting(f, from){
@@ -949,9 +957,9 @@ function openDetail(id, degSel){
       <div class="quick">${AJOUTS.map(x => `<button type="button" data-add="dAjo">${esc(x)}</button>`).join('')}</div>
       <p class="hint" id="dProf">Profil : ${esc(profLabel(profKey(deg)))}</p>
       ${CRIT.map(c => `<div class="crit"><span>${c.l}</span>${rateHtml(deg[c.k] || 0, `data-crit="${c.k}"`)}</div>`).join('')}
-      <div class="crit"><span>On la rachète ?</span><div class="yn">${[['oui', true, '👍 Oui'], ['non', false, '👎 Non']].map(([k, v, l]) => `<button type="button" data-rachat="${k}" class="${deg.rachat === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="crit"><span>On la rachète&nbsp;?</span><div class="yn">${[['oui', true, '👍 Oui'], ['non', false, '👎 Non']].map(([k, v, l]) => `<button type="button" data-rachat="${k}" class="${deg.rachat === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="field"><label for="dCom">Mon commentaire</label><textarea id="dCom" rows="3" placeholder="Texture, goût, avec quoi on l’a mangée…">${esc(deg.commentaire || '')}</textarea></div>
-      <div class="actions"><button class="btn ghost small" type="button" data-dupdeg>⧉ Dupliquer pour une nouvelle dégustation</button><button class="btn danger small" type="button" data-deldeg>Supprimer</button></div>
+      <div class="actions"><button class="btn ghost small" type="button" data-dupdeg title="Nouvelle dégustation avec les mêmes liquides et ajouts">⧉ Nouvelle dégustation pareille</button><button class="btn danger small" type="button" data-deldeg>Supprimer</button></div>
     </div>` : `
     <div class="card" style="margin-top:12px">
       <p class="who">Fiche de ${esc(deg.nom || deg.who)} · ${esc(fmtDate(deg.date))}</p>
@@ -1107,7 +1115,7 @@ function openEdit(id){
       ${isNew ? `<p class="calc" id="eCalc"></p><div class="field"><label for="eDate">Dégustée le</label><input id="eDate" type="date" value="${today()}"></div>
         <div class="field"><label for="eLiq">Liquides ajoutés</label><input id="eLiq" placeholder="ex. vin blanc 3 dl, kirsch 2 cl"></div>
         <div class="field"><label for="eAjo">Aliments ajoutés</label><input id="eAjo" placeholder="ex. ail, poivre, pain de campagne"></div>` : `<p class="hint">Les prix et les dates de dégustation se gèrent dans la fiche, pour garder l’historique.</p>`}
-      <div class="field"><label for="eNotes">Notes (ingrédients ajoutés, vin, astuces…)</label><textarea id="eNotes" rows="3">${esc(f.notes||'')}</textarea></div>
+      <div class="field"><label for="eNotes">Remarques sur le produit (conservation, mode d’emploi…)</label><textarea id="eNotes" rows="2" placeholder="Les liquides et aliments ajoutés se notent dans chaque dégustation.">${esc(f.notes||'')}</textarea></div>
       <div class="field"><label>Photos</label></div><div class="photos" id="ePh">${photos.map(ph => `<div class="ph" data-photo="${esc(ph)}"><button class="del" type="button" data-delph="${esc(ph)}" aria-label="Retirer la photo">✕</button></div>`).join('')}<label class="ph add filebtn">📷<span>Ajouter des photos</span><input type="file" accept="image/*" multiple id="ePhotos" hidden></label></div>
       <div class="actions"><button class="btn" type="submit">${isNew ? 'Créer la fiche' : 'Enregistrer'}</button></div>
     </form>`, {type:'edit', id: fid});
