@@ -174,6 +174,7 @@ html.edge .setup{padding-top:calc(var(--top-inset) + 20px)}
 .degrow.on{background:var(--accent-soft)}
 .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .filters .chips.light{margin-left:0;margin-right:0;padding:0;flex-wrap:wrap}
+.quickphoto{border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:900}
 </style>
 </head>
 <body>
@@ -237,7 +238,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
 const chf = n => n == null ? '—' : 'CHF ' + n.toFixed(2);
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 /* ---------- Configuration GitHub ---------- */
 const GH = { owner:'simonlionelsamuel-gif', repo:'app-fondue-data', branch:'main' };
@@ -780,25 +781,31 @@ window.addEventListener('popstate', () => {
 let toastTimer = null, undoFn = null;
 function toast(msg, undo){
   $('#toastMsg').textContent = msg; undoFn = undo || null; $('#toastUndo').hidden = !undo; $('#toast').hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').hidden = true; undoFn = null; }, undo ? 6000 : 2600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').hidden = true; undoFn = null; }, undo ? 6000 : Math.max(2600, String(msg).length * 55));
 }
 
 /* ---------- Préremplir une fiche depuis une photo : code-barres (Open Food Facts) puis lecture de l'étiquette par IA (Gemini, clé gratuite) ---------- */
 const AI_MODELS = [['gemini-3.5-flash', {thinkingConfig: {thinkingLevel: 'low'}}], ['gemini-3.1-flash-lite', {}], ['gemini-3.5-flash', {}]];
 const aiKey = () => ((D().config || {}).geminiKey || '').trim();
-const AI_PROMPT = `Tu regardes la photo d'un produit pour fondue au fromage (emballage, étiquette, ticket de caisse ou caquelon), en Suisse.
+const AI_PROMPT = `Tu regardes une photo prise pendant la dégustation d'une fondue au fromage, en Suisse.
+Ce peut être : l'emballage du produit (fondue prête, fromage), une étiquette de prix, un ticket de caisse,
+une bouteille ou un verre de liquide ajouté (vin, kirsch, bière…), ou autre chose (le caquelon, la table…).
 Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, de cette forme exacte :
-{"nom": string ou null, "marque": string ou null, "poids_g": nombre ou null, "prix_chf": nombre ou null, "portions": entier ou null,
+{"sorte": "produit" | "ticket" | "liquide" | "autre",
+ "nom": string ou null, "marque": string ou null, "poids_g": nombre ou null, "prix_chf": nombre ou null, "portions": entier ou null,
  "type": une valeur parmi ${JSON.stringify(TYPES)} ou null, "format": une valeur parmi ${JSON.stringify(FORMATS)} ou null,
- "magasin": string ou null, "liquides": string ou null, "ajouts": string ou null}
+ "magasin": string ou null, "liquides": string ou null, "ajouts": string ou null,
+ "liquide": {"categorie": une valeur parmi ${JSON.stringify(LIQUIDES.map(x => x.toLowerCase()))} ou un autre nom court en minuscules, "nom": string ou null} ou null}
 Règles :
-- nom : la dénomination du produit telle qu'imprimée (ex. « Fondue moitié-moitié »), sans la marque.
+- sorte : « produit » pour un emballage de fondue ou de fromage, « ticket » pour un ticket ou une étiquette de prix, « liquide » pour une bouteille, une canette ou un verre de boisson.
+- nom : la dénomination du produit de fondue telle qu'imprimée (ex. « Fondue moitié-moitié »), sans la marque. null si la photo montre un liquide.
 - marque : le fabricant ou la marque du distributeur (ex. Gerber, Migros, Coop Qualité & Prix, nom de la fromagerie).
-- poids_g : le poids net en grammes (800 pour « 800 g », 1000 pour « 1 kg »).
-- prix_chf : le prix payé s'il est visible (étiquette de prix ou ticket), sinon null.
+- poids_g : le poids net du produit de fondue en grammes (800 pour « 800 g », 1000 pour « 1 kg »).
+- prix_chf : le prix payé pour le produit de fondue s'il est visible, sinon null.
 - magasin : seulement s'il est écrit clairement (ticket, étiquette du magasin), sinon null.
-- liquides : les liquides contenus ou conseillés s'ils sont écrits (ex. « vin blanc, kirsch »), sinon null.
-- ajouts : seulement des ingrédients ajoutés en plus du fromage s'ils sont mis en avant (ex. « ail, poivre »), sinon null.
+- liquides / ajouts : seulement ce qui est écrit sur l'emballage du produit (ex. « vin blanc, kirsch »), sinon null.
+- liquide : si la photo montre une boisson, sa catégorie (ex. « vin blanc ») et son nom précis lisible sur l'étiquette
+  (appellation, cépage, domaine, millésime, ex. « Fendant du Valais, Domaine du Mont 2024 »), sinon null.
 - N'invente rien : mets null pour ce qui n'est pas lisible.`;
 function toCanvas(bmp, max=1600){ const s = Math.min(1, max / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width*s); c.height = Math.round(bmp.height*s); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); return c; }
 async function aiReadLabel(bmp){
@@ -837,19 +844,47 @@ async function offLookup(code){
     return { nom: p.product_name_fr || p.product_name || null, marque: String(p.brands || '').split(',')[0].trim() || null, poids_g: g };
   } catch(e) { return null; }
 }
-// renvoie {fields, sources, msg}
-async function prefillFromPhoto(file){
+// Analyse d'une photo (faite automatiquement pour chaque photo ajoutée) : renvoie {fields, liquide, msg}
+async function analyzePhoto(file){
   const bmp = await createImageBitmap(await shrink(file, 2000, 0.92));
   const sources = [], fields = {};
   const code = await readBarcode(bmp);
   const [off, ai] = await Promise.all([code ? offLookup(code) : null, aiReadLabel(bmp).catch(e => ({_err: e}))]);
-  if (off) { sources.push('code-barres ' + code); Object.entries(off).forEach(([k, v]) => { if (v != null && v !== '') fields[k] = v; }); }
-  if (ai && !ai._err) { sources.push('lecture de l’étiquette'); Object.entries(ai).forEach(([k, v]) => { if (v != null && v !== '' && fields[k] == null) fields[k] = v; }); }
+  const isLiq = ai && !ai._err && ai.sorte === 'liquide';
+  if (off && !isLiq) { sources.push('code-barres ' + code); Object.entries(off).forEach(([k, v]) => { if (v != null && v !== '') fields[k] = v; }); }
+  let liquide = null;
+  if (ai && !ai._err) {
+    sources.push('Gemini');
+    if (isLiq || (ai.liquide && ai.liquide.categorie)) liquide = ai.liquide && ai.liquide.categorie ? ai.liquide : null;
+    if (!isLiq) Object.entries(ai).forEach(([k, v]) => { if (!['sorte', 'liquide'].includes(k) && v != null && v !== '' && fields[k] == null) fields[k] = v; });
+  }
   let msg;
-  if (sources.length && Object.keys(fields).length) msg = '✅ Rempli d’après : ' + sources.join(' + ') + '. Vérifie et corrige si besoin.';
-  else if (!aiKey()) msg = code ? 'Code-barres lu, mais produit inconnu d’Open Food Facts. Pour lire l’étiquette, ajoute une clé IA gratuite dans ⚙ Réglages.' : 'Aucun code-barres trouvé. Pour lire l’étiquette, ajoute une clé IA gratuite dans ⚙ Réglages.';
-  else msg = ai && ai._err ? 'La lecture de l’étiquette n’a pas marché (' + ai._err.message + '). Remplis à la main.' : 'Rien de lisible sur cette photo. Remplis à la main.';
-  return { fields, msg };
+  if (liquide) msg = '🍷 Liquide reconnu : ' + liquideText(liquide) + '.';
+  else if (Object.keys(fields).length) msg = '✅ Rempli d’après : ' + sources.join(' + ') + '. Vérifie et corrige si besoin.';
+  else if (!aiKey()) msg = code ? 'Code-barres lu, mais produit inconnu d’Open Food Facts. Pour lire les photos, ajoute une clé Gemini gratuite dans ⚙ Réglages.' : 'Photo ajoutée. Pour qu’elle soit lue, ajoute une clé Gemini gratuite dans ⚙ Réglages.';
+  else msg = ai && ai._err ? 'Photo ajoutée, mais Gemini n’a pas pu la lire (' + ai._err.message + ').' : 'Photo ajoutée : rien à remplir dessus.';
+  return { fields, liquide, msg };
+}
+const liquideText = l => { const c = String(l.categorie || '').trim().toLowerCase(), n = String(l.nom || '').trim(); return c ? c + (n ? ' (' + n + ')' : '') : n; };
+// ajoute « vin blanc (Fendant…) » à une liste « kirsch, ail » sans doublon (même élément de profil)
+function appendItem(list, item){
+  const parts = String(list || '').split(',').map(x => x.trim()).filter(Boolean);
+  const key = itemsOf(item)[0];
+  const i = parts.findIndex(x => itemsOf(x)[0] === key);
+  if (i >= 0) { if (!/\(/.test(parts[i]) && /\(/.test(item)) parts[i] += item.slice(item.indexOf(' (')); } else parts.push(item);
+  return parts.join(', ');
+}
+// remplit les infos vides d'une fiche existante avec ce qui a été lu
+function fillFondue(f, fields){
+  const done = [];
+  const set = (k, v, label) => { if (v != null && v !== '' && !String(f[k] || '').trim()) { f[k] = String(v); done.push(label); } };
+  set('nom', fields.nom, 'nom'); set('marque', fields.marque, 'marque'); set('poids', num(fields.poids_g), 'poids'); set('portions', parseInt(fields.portions) || null, 'portions');
+  if (TYPES.includes(fields.type)) set('type', fields.type, 'type'); if (FORMATS.includes(fields.format)) set('format', fields.format, 'format');
+  if (num(fields.prix_chf) && !achatsOf(f).some(a => num(a.prix) === num(fields.prix_chf))) {
+    f.achats = f.achats || {}; f.achats['a' + uid()] = {date: today(), prix: String(num(fields.prix_chf)), poids: num(fields.poids_g) ? String(num(fields.poids_g)) : '', magasin: fields.magasin || shopOf(f), at: Date.now(), by: cfg.name}; done.push('prix');
+  }
+  if (done.length) { f.updatedAt = Date.now(); f.updatedBy = cfg.name; }
+  return done;
 }
 
 /* ---------- Fiche d'une fondue ---------- */
@@ -909,7 +944,7 @@ function openDetail(id, degSel){
       <p class="who">Ma fiche (${esc(cfg.name)})</p>
       <div class="field"><label for="dDate">Date de la dégustation</label><input id="dDate" type="date" value="${esc(deg.date||'')}"></div>
       <div class="field"><label for="dLiq">Liquides ajoutés</label><input id="dLiq" value="${esc(deg.liquides||'')}" placeholder="ex. vin blanc 3 dl, kirsch 2 cl"></div>
-      <div class="quick">${LIQUIDES.map(x => `<button type="button" data-add="dLiq">${esc(x)}</button>`).join('')}</div>
+      <div class="quick">${LIQUIDES.map(x => `<button type="button" data-add="dLiq">${esc(x)}</button>`).join('')}<label class="quickphoto filebtn">📷 Photo du liquide<input type="file" accept="image/*" id="dLiqPh" hidden></label></div>
       <div class="field"><label for="dAjo">Aliments ajoutés</label><input id="dAjo" value="${esc(deg.ajouts||'')}" placeholder="ex. ail, poivre, pain de campagne"></div>
       <div class="quick">${AJOUTS.map(x => `<button type="button" data-add="dAjo">${esc(x)}</button>`).join('')}</div>
       <p class="hint" id="dProf">Profil : ${esc(profLabel(profKey(deg)))}</p>
@@ -1015,14 +1050,29 @@ function openDetail(id, degSel){
   sh.onchange = async e => {
     const k = fieldOf(e.target.id); if (k) { clearTimeout(comTimer); saveDeg({[k]: e.target.value.trim()}); return; }
     if (e.target.id === 'dDate') { saveDeg({date: e.target.value}); return; }
-    if (e.target.id === 'dPhotos') {
+    if (e.target.id === 'dPhotos' || e.target.id === 'dLiqPh') {
+      const forceLiq = e.target.id === 'dLiqPh';
       const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
-      toast(files.length > 1 ? 'Ajout des photos…' : 'Ajout de la photo…');
+      let msgs = [], tk = null;
       for (const file of files) {
-        try { const path = await addPhoto(file, id); const c = D().fondues[id]; c.photos = c.photos || {}; c.photos[path] = {at: Date.now(), by: cfg.name}; }
-        catch(err) { toast('Cette image n’a pas pu être lue.'); }
+        toast(aiKey() ? '⏳ Photo ajoutée, analyse par Gemini…' : 'Ajout de la photo…');
+        try { const path = await addPhoto(file, id); const c = D().fondues[id]; c.photos = c.photos || {}; c.photos[path] = {at: Date.now(), by: cfg.name, liquide: forceLiq || undefined}; dataFile.changed(); }
+        catch(err) { toast('Cette image n’a pas pu être lue.'); continue; }
+        try {
+          const r = await analyzePhoto(file), c = D().fondues[id];
+          if (r.liquide) {
+            // le liquide va dans MA fiche de dégustation (créée si besoin)
+            let t = c.degustations && c.degustations[tk || dk];
+            if (!t || t.who !== me()) { tk = myTasting(c); t = c.degustations[tk]; } else tk = tk || dk;
+            t.liquides = appendItem(t.liquides, liquideText(r.liquide)); t.at = Date.now(); t.nom = cfg.name;
+            msgs.push(r.msg);
+          } else if (forceLiq) msgs.push('Aucune boisson reconnue sur cette photo : écris le liquide à la main.');
+          else { const done = fillFondue(c, r.fields); msgs.push(done.length ? '✅ Lu sur la photo : ' + done.join(', ') + '.' : r.msg); }
+          dataFile.changed();
+        } catch(err) { msgs.push('Photo ajoutée, mais elle n’a pas pu être analysée.'); }
       }
-      dataFile.changed(); openDetail(id);
+      const top = sh.scrollTop; openDetail(id, tk || dk); $('#sheet').scrollTop = top;
+      if (msgs.length) toast(msgs.join(' '));
     }
   };
 }
@@ -1040,8 +1090,8 @@ function openEdit(id){
   openSheet(`
     <div class="sheethead"><h2>${isNew ? 'Nouvelle fondue' : 'Modifier la fiche'}</h2><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
     <form id="eForm" autocomplete="off">
-      <label class="btn filebtn" style="width:100%">📷 Photo de l’emballage : remplir automatiquement<input type="file" accept="image/*" id="eScan" hidden></label>
-      <p class="hint" id="eScanMsg">${aiKey() ? 'Le code-barres et l’étiquette sont lus pour préremplir la fiche.' : 'Le code-barres est lu (Open Food Facts). Ajoute une clé IA gratuite dans ⚙ Réglages pour lire aussi l’étiquette.'}</p>
+      <label class="btn filebtn" style="width:100%">📷 Prendre une photo : remplissage automatique<input type="file" accept="image/*" id="eScan" hidden></label>
+      <p class="hint" id="eScanMsg">${aiKey() ? 'Chaque photo est lue par Gemini : emballage, ticket ou bouteille de vin, la fiche se remplit toute seule.' : 'Le code-barres est lu (Open Food Facts). Ajoute une clé IA gratuite dans ⚙ Réglages pour lire aussi l’étiquette.'}</p>
       <div class="field"><label for="eNom">Nom du produit</label><input id="eNom" required value="${esc(f.nom||'')}" placeholder="ex. Fondue moitié-moitié" autocapitalize="sentences"></div>
       <div class="field"><label for="eMarque">Marque</label><input id="eMarque" list="brands" value="${esc(f.marque||'')}" placeholder="ex. Gerber, Migros, fromagerie du village"><datalist id="brands">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></div>
       ${isNew ? `<div class="field"><label for="eMag">Où la trouver</label><input id="eMag" list="shops" placeholder="ex. Coop Bulle, laiterie de…"><datalist id="shops">${shops.map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>` : ''}
@@ -1074,26 +1124,24 @@ function openEdit(id){
   };
   const addPreview = path => { const el = document.createElement('div'); el.className = 'ph'; el.dataset.photo = path; $('#ePh').insertBefore(el, $('#ePh').lastElementChild); hydratePhotos($('#ePh')); };
   sh.onchange = async e => {
-    if (e.target.id === 'eScan') {
-      const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-      $('#eScanMsg').textContent = '⏳ Lecture de la photo…';
-      try { const path = await addPhoto(file, fid); newPhotos.push(path); addPreview(path); } catch(err) {}
-      try {
-        const {fields, msg} = await prefillFromPhoto(file);
-        const set = (sel, v) => { const el = $(sel); if (el && v != null && v !== '' && !el.value.trim()) el.value = String(v); };
-        set('#eNom', fields.nom); set('#eMarque', fields.marque); set('#ePoids', num(fields.poids_g)); set('#ePort', parseInt(fields.portions) || null);
-        set('#ePrix', num(fields.prix_chf)); set('#eMag', fields.magasin); set('#eLiq', fields.liquides); set('#eAjo', fields.ajouts);
-        if (TYPES.includes(fields.type) && !$('#eType').value) $('#eType').value = fields.type;
-        if (FORMATS.includes(fields.format) && !$('#eFormat').value) $('#eFormat').value = fields.format;
-        calc(); $('#eScanMsg').textContent = msg;
-      } catch(err) { $('#eScanMsg').textContent = 'Cette photo n’a pas pu être lue. Remplis à la main.'; }
-      return;
-    }
-    if (e.target.id !== 'ePhotos') return;
-    const files = [...e.target.files]; e.target.value = '';
+    if (e.target.id !== 'eScan' && e.target.id !== 'ePhotos') return;
+    // chaque photo ajoutée est analysée : emballage → infos de la fiche, bouteille → liquides
+    const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
     for (const file of files) {
-      try { const path = await addPhoto(file, fid); newPhotos.push(path); addPreview(path); }
-      catch(err) { toast('Cette image n’a pas pu être lue.'); }
+      $('#eScanMsg').textContent = '⏳ Lecture de la photo…';
+      try { const path = await addPhoto(file, fid); newPhotos.push(path); addPreview(path); } catch(err) { $('#eScanMsg').textContent = 'Cette image n’a pas pu être lue.'; continue; }
+      try {
+        const {fields, liquide, msg} = await analyzePhoto(file);
+        const set = (sel, v) => { const el = $(sel); if (el && v != null && v !== '' && !el.value.trim()) el.value = String(v); };
+        if (liquide) { const el = $('#eLiq'); if (el) el.value = appendItem(el.value, liquideText(liquide)); }
+        else {
+          set('#eNom', fields.nom); set('#eMarque', fields.marque); set('#ePoids', num(fields.poids_g)); set('#ePort', parseInt(fields.portions) || null);
+          set('#ePrix', num(fields.prix_chf)); set('#eMag', fields.magasin); set('#eLiq', fields.liquides); set('#eAjo', fields.ajouts);
+          if (TYPES.includes(fields.type) && !$('#eType').value) $('#eType').value = fields.type;
+          if (FORMATS.includes(fields.format) && !$('#eFormat').value) $('#eFormat').value = fields.format;
+        }
+        calc(); $('#eScanMsg').textContent = liquide && !$('#eLiq') ? msg + ' Ajoute-le dans ta fiche de dégustation.' : msg;
+      } catch(err) { $('#eScanMsg').textContent = 'Cette photo n’a pas pu être lue. Remplis à la main.'; }
     }
   };
   $('#eForm').onsubmit = e => {
