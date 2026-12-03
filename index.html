@@ -73,6 +73,12 @@ html.edge .wrap{padding-bottom:calc(var(--bottom-inset) + 110px)}
 .stars .off{color:#E4D8C4}
 .empty{text-align:center;color:var(--muted);padding:40px 10px}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.vtag{display:inline-block;flex:none;align-self:center;font-family:var(--body,inherit);font-size:11px;font-weight:800;letter-spacing:0;color:var(--muted);border:1px solid currentColor;border-radius:999px;padding:1px 6px;line-height:1.4;white-space:nowrap;opacity:.85}
+.ttl{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.ttl h1{max-width:100%}
+.ttl .vtag{color:rgba(255,255,255,.85);margin-left:2px;align-self:flex-start}
+.setup h1 .vtag{vertical-align:middle;font-size:12px}
+.sheethead .vtag{margin-left:auto;align-self:flex-start;margin-top:12px}
 .ver{text-align:center;color:var(--muted);font-size:13px;font-weight:700;margin:22px 0 0}
 
 .fab{white-space:nowrap;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:6;border:0;border-radius:999px;background:var(--accent);color:#fff;font-weight:900;font-size:17px;padding:14px 22px;box-shadow:0 8px 24px rgba(142,42,27,.35)}
@@ -187,7 +193,7 @@ html.edge .setup{padding-top:calc(var(--top-inset) + 20px)}
 </head>
 <body>
 <section class="setup" id="setup" hidden>
-  <h1>🫕 Nos fondues</h1>
+  <h1>🫕 Nos fondues <span class="vtag" data-ver></span></h1>
   <p>Première ouverture sur ce téléphone. À faire une seule fois.</p>
   <form class="card" id="setupForm" autocomplete="off">
     <div class="field"><label for="suName">Ton prénom</label><input id="suName" placeholder="ex. Lionel" autocapitalize="words"></div>
@@ -215,7 +221,7 @@ html.edge .setup{padding-top:calc(var(--top-inset) + 20px)}
   <header>
     <div class="hwrap">
       <div class="top">
-        <h1>🫕 Nos fondues</h1>
+        <div class="ttl"><h1>🫕 Nos fondues</h1><span class="vtag" data-ver></span></div>
         <div class="topr">
           <button class="iconbtn status" id="status" type="button"><i class="dot"></i></button>
           <button class="iconbtn" id="openStats" type="button" aria-label="Graphiques">📈</button>
@@ -246,7 +252,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
 const chf = n => n == null ? '—' : 'CHF ' + n.toFixed(2);
 
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.4.2';
 const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 /* ---------- Configuration GitHub ---------- */
 const GH = { owner:'simonlionelsamuel-gif', repo:'app-fondue-data', branch:'main' };
@@ -751,6 +757,8 @@ function openSheet(html, view){
   if (!sheetOpen) { try { history.pushState({sheet:1}, ''); } catch(e){} sheetOpen = true; }
   sheetView = view || null;
   const sh = $('#sheet'); sh.innerHTML = html; sh.scrollTop = 0; $('#scrim').hidden = false;
+  const hd = sh.querySelector('.sheethead'), cl = hd && hd.querySelector('[data-close]');
+  if (cl) cl.insertAdjacentHTML('beforebegin', `<span class="vtag" title="Version de l’app">v${APP_VERSION}</span>`);
   sh.onclick = null; sh.onchange = null; sh.oninput = null;
 }
 function closeSheet(fromBack){
@@ -2588,6 +2596,7 @@ fitInsets(); window.addEventListener('resize', fitInsets);
 try{ const c = JSON.parse(localStorage.getItem(KEY_CFG)); if (c) cfg = c; }catch(e){}
 try{ const s = localStorage.getItem(KEY_SORT); if (SORTS.some(x => x.k === s)) state.sort = s; }catch(e){}
 $('#ver').textContent = 'Nos fondues · version ' + APP_VERSION;
+document.querySelectorAll('[data-ver]').forEach(e => { e.textContent = 'v' + APP_VERSION; e.title = 'Version de l’app'; });
 IDB.get(PENDING_KEY).then(l => { pendingCount = (l||[]).length; }).catch(() => {});
 dataFile.load().then(() => {
   if (!cfg.token) showSetup(false);
