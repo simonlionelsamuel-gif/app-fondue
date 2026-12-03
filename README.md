@@ -1,8 +1,14 @@
 # Nos fondues (app-fondue)
 
 App privée pour noter les fondues qu'on teste à deux : une fiche par produit, avec photos, prix, poids,
-prix aux 100 g, où la trouver, et l'avis de chacun (goût, onctuosité, facilité de préparation, tenue,
-« on la rachète ? », commentaire).
+prix aux 100 g, où la trouver, et des dégustations datées (liquides et aliments ajoutés, avis de chacun :
+goût, onctuosité, facilité de préparation, tenue, « on la rachète ? », commentaire).
+
+- Historique des prix (date, magasin) et des dégustations, écran 📈 Graphiques (classement, prix,
+  rapport qualité/prix, notes dans le temps, évolution d'une fondue).
+- Préremplissage depuis une photo de l'emballage : code-barres via Open Food Facts, puis lecture de
+  l'étiquette par Gemini si une clé gratuite est enregistrée dans ⚙ Réglages (partagée par le dépôt privé).
+- Dupliquer une dégustation (liquides et ajouts repris) ou une fiche entière ; tout reste modifiable.
 
 - **Android / iPhone (web)** : https://simonlionelsamuel-gif.github.io/app-fondue/
   - Android : ouvrir dans Chrome, menu ⋮ → « Installer l'application ».
@@ -16,8 +22,9 @@ le dépôt privé `app-fondue-data`, lu et écrit par l'app avec un jeton d'acc�
 
 ## Synchronisation
 - Fichier `data/fondues.json` dans le dépôt privé, photos dans `photos/`.
-- Chaque téléphone vérifie les changements toutes les 10 s quand l'app est ouverte, et dès qu'on la rouvre.
-- Fusion fiche par fiche, avis par avis (chacun a le sien) et photo par photo : le plus récent gagne.
+- Chaque téléphone vérifie les changements toutes les 3 s (2 téléphones ≈ 2 400 requêtes/h au plus, sous la limite GitHub de 5 000/h) quand l'app est ouverte, et dès qu'on la rouvre.
+- Fusion fiche par fiche, dégustation par dégustation, avis par avis, prix par prix et photo par photo : le plus récent gagne.
+- Les fiches de la version 1.0.0 (un avis et un prix par fiche) sont reprises automatiquement.
 - Hors ligne : tout est gardé sur le téléphone (fiches et photos) et envoyé au retour du réseau.
 
 ## Publier une nouvelle version

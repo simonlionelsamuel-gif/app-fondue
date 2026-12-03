@@ -145,6 +145,30 @@ html.edge .setup{padding-top:calc(var(--top-inset) + 20px)}
 .qrbox canvas{width:min(260px,70vw);height:auto;image-rendering:pixelated;border-radius:12px}
 .devices{display:grid;gap:4px;font-weight:700}
 .devices .old{color:var(--warn)}
+.chips.light{margin:0 -16px 10px;flex-wrap:nowrap}
+.chips.light .chip{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(80,50,20,.08)}
+.chips.light .chip[aria-pressed="true"]{background:var(--accent);color:#fff}
+.chips.light .chip.add{background:var(--accent-soft);color:var(--accent)}
+.close.small{width:28px;height:28px;font-size:13px;vertical-align:middle;margin-left:6px}
+.addprice{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}
+.chart{margin:0 0 12px;background:var(--surface);border-radius:18px;box-shadow:0 2px 10px rgba(80,50,20,.07);padding:12px 12px 8px}
+.chart figcaption{font-weight:900;font-size:15px;margin:0 0 6px}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .axis{fill:var(--muted);font-size:11px;font-weight:700;font-family:var(--body)}
+.chart .dlab{fill:var(--ink);font-size:12px;font-weight:800;font-family:var(--body);paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;font-weight:800;margin-bottom:4px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,40%) 1fr auto;gap:8px;align-items:center;border:0;background:none;padding:2px 0;text-align:left;font-size:14px}
+.bl{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{height:12px;border-radius:0 4px 4px 0;background:transparent;display:block}
+.bf{display:block;height:100%;background:var(--accent);border-radius:0 4px 4px 0}
+.bv{font-weight:900;font-size:13px;white-space:nowrap}
+.tip{position:fixed;z-index:50;background:var(--ink);color:#fff;font-size:13px;font-weight:700;border-radius:10px;padding:6px 9px;pointer-events:none}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.quick button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:800;color:var(--muted)}
+.pricerow{cursor:pointer}
 </style>
 </head>
 <body>
@@ -180,6 +204,7 @@ html.edge .setup{padding-top:calc(var(--top-inset) + 20px)}
         <h1>🫕 Nos fondues</h1>
         <div class="topr">
           <button class="iconbtn status" id="status" type="button"><i class="dot"></i></button>
+          <button class="iconbtn" id="openStats" type="button" aria-label="Graphiques">📈</button>
           <button class="iconbtn" id="openSettings" type="button" aria-label="Réglages">⚙</button>
         </div>
       </div>
@@ -207,13 +232,13 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
 const chf = n => n == null ? '—' : 'CHF ' + n.toFixed(2);
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.2.0';
 const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 /* ---------- Configuration GitHub ---------- */
 const GH = { owner:'simonlionelsamuel-gif', repo:'app-fondue-data', branch:'main' };
 const API_BASE = `https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/`;
 const APP_URL = `https://${GH.owner}.github.io/app-fondue/`;
-const POLL_MS = 10000;
+const POLL_MS = 3000;   // 2 téléphones × 1 200 requêtes/h max, sous la limite GitHub de 5 000/h
 const KEY_CFG = 'fd-config', KEY_SORT = 'fd-sort';
 
 /* Critères notés de 1 à 5 par chaque personne */
@@ -224,6 +249,8 @@ const CRIT = [
   {k:'tenue', l:'Tenue (ne tranche pas, ne fait pas de boule)'},
 ];
 const TYPES = ['Moitié-moitié', 'Gruyère', 'Vacherin', 'Aux herbes / spéciale', 'Autre'];
+const LIQUIDES = ['Vin blanc', 'Kirsch', 'Bière', 'Cidre', 'Jus de citron', 'Eau', 'Bouillon'];
+const AJOUTS = ['Ail', 'Poivre', 'Muscade', 'Pain', 'Pommes de terre', 'Champignons', 'Tomates', 'Truffe'];
 const FORMATS = ['Prête à chauffer', 'Mélange à râper', 'Fromage à la coupe', 'Maison'];
 const SORTS = [
   {k:'note', l:'⭐ Meilleures'},
@@ -253,16 +280,41 @@ const IDB = (() => {
 })();
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
 
-/* ---------- Fusion : chaque fiche, chaque avis et chaque photo gardent leur version la plus récente ---------- */
+/* ---------- Fusion : chaque fiche, chaque dégustation, chaque avis, chaque prix et chaque photo gardent leur version la plus récente ---------- */
+// Reprise des fiches de la version 1.0.0 (un seul avis et un seul prix par fiche) : identifiants fixes, pour que les deux téléphones produisent la même chose
+function migrate(f){
+  if (!f || (!f.avis && f.achats && f.degustations)) return f;
+  const g = {...f};
+  if (!g.degustations) {
+    g.degustations = {};
+    if (f.avis && Object.keys(f.avis).length) g.degustations['d0-' + f.id] = {date: f.date || '', at: f.createdAt || 0, by: f.createdBy || '', avis: f.avis};
+  }
+  if (!g.achats) {
+    g.achats = {};
+    if (num(f.prix)) g.achats['a0-' + f.id] = {date: f.date || '', prix: String(f.prix), magasin: f.magasin || '', at: f.createdAt || 0, by: f.createdBy || ''};
+  }
+  delete g.avis;
+  return g;
+}
+function mergeDegu(a, b){
+  if (!a) return b; if (!b) return a;
+  const base = (b.at||0) >= (a.at||0) ? b : a;
+  return {...base, avis: mergeMaps(a.avis, b.avis, x => x.updatedAt)};
+}
 function mergeFondue(a, b){
+  a = migrate(a); b = migrate(b);
   if (!a) return b; if (!b) return a;
   const base = (b.updatedAt||0) >= (a.updatedAt||0) ? b : a;
-  return {...base, avis: mergeMaps(a.avis, b.avis, x => x.updatedAt), photos: mergeMaps(a.photos, b.photos, x => x.at)};
+  const degustations = {...(a.degustations||{})};
+  for (const [k, v] of Object.entries(b.degustations||{})) degustations[k] = mergeDegu(degustations[k], v);
+  return {...base, degustations, achats: mergeMaps(a.achats, b.achats, x => x.at), photos: mergeMaps(a.photos, b.photos, x => x.at)};
 }
 function mergeDoc(l, r={}){
-  const fondues = {...(l.fondues||{})};
+  const fondues = {};
+  for (const [k, v] of Object.entries(l.fondues||{})) fondues[k] = migrate(v);
   for (const [k, v] of Object.entries(r.fondues||{})) fondues[k] = mergeFondue(fondues[k], v);
-  return { version:1, fondues, devices: mergeMaps(l.devices, r.devices, x => x.seen) };
+  const lc = l.config || {}, rc = r.config || {};
+  return { version:2, fondues, devices: mergeMaps(l.devices, r.devices, x => x.seen), config: (rc.updatedAt||0) > (lc.updatedAt||0) ? rc : lc };
 }
 
 /* ---------- Fichier synchronisé avec le dépôt privé ---------- */
@@ -338,7 +390,7 @@ function syncFile(path, empty, merge, onChange){
   return f;
 }
 
-const dataFile = syncFile('data/fondues.json', () => ({version:1, fondues:{}, devices:{}}), mergeDoc, () => { render(); refreshSheet(); });
+const dataFile = syncFile('data/fondues.json', () => ({version:2, fondues:{}, devices:{}}), mergeDoc, () => { render(); refreshSheet(); });
 const D = () => dataFile.doc;
 const FILES = [dataFile];
 
@@ -450,13 +502,27 @@ function hydratePhotos(root){
 
 /* ---------- Calculs ---------- */
 const alive = () => Object.values(D().fondues||{}).filter(f => !f.deleted);
+const live = m => Object.entries(m||{}).filter(([,x]) => x && !x.del).map(([k, x]) => ({...x, k}));
+const byDate = (a, b) => (a.date||'').localeCompare(b.date||'') || (a.at||0) - (b.at||0);
 const photosOf = f => Object.entries(f.photos||{}).filter(([,p]) => !p.del).sort((a,b) => (a[1].at||0)-(b[1].at||0)).map(([k]) => k);
-const per100 = f => { const p = num(f.prix), g = num(f.poids); return p && g ? p / g * 100 : null; };
-const avisOf = f => Object.entries(f.avis||{}).map(([k, a]) => ({k, ...a}));
+const achatsOf = f => live(f.achats).filter(a => num(a.prix)).sort(byDate);
+const lastAchat = f => { const l = achatsOf(f); return l[l.length-1] || null; };
+const per100Of = (a, f) => { const p = num(a && a.prix), g = num(a && a.poids) || num(f.poids); return p && g ? p / g * 100 : null; };
+const per100 = f => per100Of(lastAchat(f), f);
+const degusOf = f => live(f.degustations).sort(byDate);
+const allAvis = f => degusOf(f).flatMap(d => Object.entries(d.avis||{}).map(([k, a]) => ({...a, k, date: d.date, deg: d.k})));
 function avisScore(a){ const v = CRIT.map(c => a[c.k]).filter(x => x >= 1); return v.length ? v.reduce((s,x)=>s+x,0) / v.length : null; }
-function critAvg(f, k){ const v = avisOf(f).map(a => a[k]).filter(x => x >= 1); return v.length ? v.reduce((s,x)=>s+x,0) / v.length : null; }
-function score(f){ const v = avisOf(f).map(avisScore).filter(x => x != null); return v.length ? v.reduce((s,x)=>s+x,0) / v.length : null; }
+const mean = v => { v = v.filter(x => x != null); return v.length ? v.reduce((s,x)=>s+x,0) / v.length : null; };
+const critAvg = (f, k) => mean(allAvis(f).map(a => a[k] >= 1 ? a[k] : null));
+const score = f => mean(allAvis(f).map(avisScore));
+const lastDate = f => { const d = degusOf(f), a = achatsOf(f); return [(d[d.length-1]||{}).date, (a[a.length-1]||{}).date].filter(Boolean).sort().pop() || ''; };
+// dernier avis de chaque personne sur « on la rachète ? »
+const rebuy = f => { const last = {}; allAvis(f).forEach(a => { if (a.rachat != null) last[a.k] = a.rachat; }); return Object.values(last); };
+const shopOf = f => (lastAchat(f) || {}).magasin || f.magasin || '';
 const fmt1 = n => n == null ? '—' : n.toFixed(1).replace('.', ',');
+const fmtDate = (d, opt) => d ? new Date(d + 'T12:00').toLocaleDateString('fr-CH', opt || {day:'numeric', month:'long', year:'numeric'}) : 'sans date';
+const shortDate = d => fmtDate(d, {day:'numeric', month:'short', year:'2-digit'});
+const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
 function starsHtml(n){ if (n == null) return '<span class="hint">pas encore notée</span>'; const r = Math.round(n); return `<span class="stars" aria-label="${fmt1(n)} sur 5">${'★'.repeat(r)}<span class="off">${'★'.repeat(5-r)}</span></span>`; }
 const me = () => slug(cfg.name);
 
@@ -464,11 +530,11 @@ const me = () => slug(cfg.name);
 function filtered(){
   const q = keyOf(state.q);
   let list = alive();
-  if (q) list = list.filter(f => keyOf([f.nom, f.marque, f.magasin, f.type, f.format, f.notes].join(' ')).includes(q));
+  if (q) list = list.filter(f => keyOf([f.nom, f.marque, shopOf(f), ...achatsOf(f).map(a => a.magasin), ...degusOf(f).flatMap(d => [d.liquides, d.ajouts]), f.type, f.format, f.notes].join(' ')).includes(q));
   const by = {
     note: (a,b) => (score(b) ?? -1) - (score(a) ?? -1) || (b.createdAt||0) - (a.createdAt||0),
     prix: (a,b) => (per100(a) ?? 1e9) - (per100(b) ?? 1e9),
-    recent: (a,b) => (b.date||'').localeCompare(a.date||'') || (b.createdAt||0) - (a.createdAt||0),
+    recent: (a,b) => lastDate(b).localeCompare(lastDate(a)) || (b.createdAt||0) - (a.createdAt||0),
     nom: (a,b) => keyOf(a.nom).localeCompare(keyOf(b.nom)),
   }[state.sort];
   return list.sort(by);
@@ -481,17 +547,139 @@ function render(){
   if (!total) { $('#list').innerHTML = `<div class="empty"><b>Aucune fondue pour l’instant</b>Touche « Nouvelle fondue » pour créer la première fiche.</div>`; return; }
   if (!list.length) { $('#list').innerHTML = `<div class="empty"><b>Rien trouvé</b>Essaie un autre mot.</div>`; return; }
   $('#list').innerHTML = list.map(f => {
-    const ph = photosOf(f)[0], p = per100(f), s = score(f), buy = avisOf(f).filter(a => a.rachat === true).length;
+    const ph = photosOf(f)[0], p = per100(f), s = score(f), rb = rebuy(f), n = degusOf(f).length;
     return `<button class="fcard" type="button" data-open="${esc(f.id)}">
       <div class="thumb" ${ph ? `data-photo="${esc(ph)}"` : ''}>🫕</div>
       <div style="min-width:0">
         <h3>${esc(f.nom || 'Sans nom')}</h3>
-        <div class="sub">${esc([f.marque, f.magasin].filter(Boolean).join(' · ') || f.type || '')}</div>
-        <div class="meta">${starsHtml(s)}${s != null ? `<span class="score">${fmt1(s)}</span>` : ''}</div>
-        <div class="meta">${p ? `<span class="pill">${chf(p)} /100 g</span>` : ''}${buy ? `<span class="pill ok">👍 à racheter</span>` : ''}</div>
+        <div class="sub">${esc([f.marque, shopOf(f)].filter(Boolean).join(' · ') || f.type || '')}</div>
+        <div class="meta">${starsHtml(s)}${s != null ? `<span class="score">${fmt1(s)}</span>` : ''}${n > 1 ? `<span class="hint">${n} dégustations</span>` : ''}</div>
+        <div class="meta">${p ? `<span class="pill">${chf(p)} /100 g</span>` : ''}${rb.length && rb.every(x => x) ? `<span class="pill ok">👍 à racheter</span>` : rb.length && rb.every(x => !x) ? `<span class="pill red">👎 à éviter</span>` : ''}</div>
       </div></button>`;
   }).join('');
   hydratePhotos($('#list'));
+}
+
+/* ---------- Graphiques (SVG faits main : marchent hors ligne) ---------- */
+const SERIES = ['#257de0', '#f47230', '#00b894'];   // une couleur fixe par personne (ordre alphabétique), jamais selon le rang
+function people(){
+  const s = new Map();
+  alive().forEach(f => allAvis(f).forEach(a => { if (!s.has(a.k)) s.set(a.k, a.nom || a.k); }));
+  if (cfg.name && !s.has(me())) s.set(me(), cfg.name);
+  return [...s.entries()].sort((a,b) => a[0].localeCompare(b[0])).map(([k, nom], i) => ({k, nom, color: SERIES[i] || '#7A6A5C'}));
+}
+const dms = d => new Date((d || today()) + 'T12:00').getTime();
+// courbe dans le temps : un seul axe vertical, points ≥ 8 px, légende si plusieurs séries, nom écrit au bout de chaque courbe
+function lineChart({series, yMin, yMax, yFmt, yTicks, lines=true, title}){
+  series = series.filter(s => s.points.length);
+  if (!series.length) return '';
+  const W = 340, H = 190, L = 40, R = 14, T = 12, B = 28;
+  const xs = series.flatMap(s => s.points.map(p => p.x));
+  let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x1 - x0 < 864e5) { x0 -= 864e5 * 3; x1 += 864e5 * 3; }
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (1 - (y - yMin) / (yMax - yMin)) * (H - T - B);
+  const ticks = yTicks || [yMin, (yMin+yMax)/2, yMax];
+  const grid = ticks.map(t => `<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="grid"/><text x="${L-6}" y="${Y(t)+4}" text-anchor="end" class="axis">${esc(yFmt(t))}</text>`).join('');
+  const xl = [x0, x1].map((x, i) => `<text x="${X(x)}" y="${H-8}" text-anchor="${i ? 'end' : 'start'}" class="axis">${esc(shortDate(new Date(x).toISOString().slice(0,10)))}</text>`).join('');
+  const marks = series.map(s => {
+    const pts = s.points.slice().sort((a,b) => a.x - b.x);
+    const path = lines && pts.length > 1 ? `<polyline points="${pts.map(p => X(p.x)+','+Y(p.y)).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : '';
+    const dots = pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4.5" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/><circle cx="${X(p.x)}" cy="${Y(p.y)}" r="14" fill="transparent" data-tip="${esc(p.tip)}"/>`).join('');
+    const last = pts[pts.length-1];
+    const lab = series.length > 1 && lines ? `<text x="${Math.min(X(last.x), W-R)}" y="${Y(last.y) - 10}" text-anchor="end" class="dlab">${esc(s.name)}</text>` : '';
+    return path + dots + lab;
+  }).join('');
+  const legend = series.length > 1 ? `<div class="legend">${series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>` : '';
+  return `<figure class="chart">${title ? `<figcaption>${esc(title)}</figcaption>` : ''}${legend}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title || 'Graphique')}">${grid}${xl}${marks}</svg></figure>`;
+}
+// barres horizontales triées, valeur écrite au bout (touchées : détail)
+function barChart(rows, {max, fmt, title, empty}){
+  rows = rows.filter(r => r.value != null);
+  if (!rows.length) return `<figure class="chart">${title ? `<figcaption>${esc(title)}</figcaption>` : ''}<p class="hint">${esc(empty || 'Pas encore de données.')}</p></figure>`;
+  const m = max || Math.max(...rows.map(r => r.value));
+  return `<figure class="chart">${title ? `<figcaption>${esc(title)}</figcaption>` : ''}<div class="bars">${rows.map(r => `
+    <button class="bar" type="button" data-open="${esc(r.id)}" data-tip="${esc(r.tip || '')}"><span class="bl">${esc(r.label)}</span>
+      <span class="bt"><span class="bf" style="width:${Math.max(2, r.value / m * 100)}%"></span></span><span class="bv">${esc(fmt(r.value))}</span></button>`).join('')}</div></figure>`;
+}
+// nuage : note (vertical) contre prix aux 100 g (horizontal)
+function scatterChart(pts, title){
+  if (pts.length < 2) return `<figure class="chart"><figcaption>${esc(title)}</figcaption><p class="hint">Il faut au moins 2 fondues avec un prix et une note.</p></figure>`;
+  const W = 340, H = 220, L = 40, R = 14, T = 14, B = 30;
+  const xsV = pts.map(p => p.x); let x0 = Math.min(...xsV), x1 = Math.max(...xsV); const pad = Math.max(0.1, (x1 - x0) * 0.12); x0 = Math.max(0, x0 - pad); x1 += pad;
+  const yMin = 1, yMax = 5;
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (1 - (y - yMin) / (yMax - yMin)) * (H - T - B);
+  const grid = [1,2,3,4,5].map(t => `<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" class="grid"/><text x="${L-6}" y="${Y(t)+4}" text-anchor="end" class="axis">${t}★</text>`).join('');
+  const xl = [x0, (x0+x1)/2, x1].map((x, i) => `<text x="${X(x)}" y="${H-10}" text-anchor="${['start','middle','end'][i]}" class="axis">${x.toFixed(2)}</text>`).join('');
+  const best = new Set(pts.slice().sort((a,b) => (b.y / b.x) - (a.y / a.x)).slice(0, 3).map(p => p.id));
+  const marks = pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="5" fill="${SERIES[0]}" stroke="var(--surface)" stroke-width="2"/>${best.has(p.id) ? `<text x="${X(p.x) + (X(p.x) > W - 90 ? -8 : 8)}" y="${Y(p.y) - 8}" text-anchor="${X(p.x) > W - 90 ? 'end' : 'start'}" class="dlab">${esc(p.label.length > 18 ? p.label.slice(0, 17) + '…' : p.label)}</text>` : ''}<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="14" fill="transparent" data-tip="${esc(p.tip)}"/>`).join('');
+  return `<figure class="chart"><figcaption>${esc(title)}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${grid}${xl}<text x="${W-R}" y="${T+2}" text-anchor="end" class="axis">↖ meilleur rapport en haut à gauche</text>${marks}</svg><p class="hint">Horizontal : CHF aux 100 g. Les 3 meilleurs rapports note / prix sont nommés.</p></figure>`;
+}
+// notes d'une fondue au fil des dégustations (une courbe par personne) et prix aux 100 g au fil des achats
+function evolutionHtml(f){
+  const ppl = people(), degs = degusOf(f), ach = achatsOf(f);
+  let out = '';
+  if (degs.length >= 2) {
+    out += lineChart({ title: 'Note à chaque dégustation', yMin: 1, yMax: 5, yTicks: [1,2,3,4,5], yFmt: t => t + '★',
+      series: ppl.map(p => ({ name: p.nom, color: p.color, points: degs.map(d => { const a = (d.avis||{})[p.k]; const s = a && avisScore(a); return s == null ? null : {x: dms(d.date), y: s, tip: `${p.nom} · ${fmtDate(d.date)} : ${fmt1(s)} / 5`}; }).filter(Boolean) })) });
+  }
+  const pp = ach.map(a => ({a, v: per100Of(a, f)})).filter(x => x.v);
+  if (pp.length >= 2) {
+    const vs = pp.map(x => x.v), lo = Math.min(...vs), hi = Math.max(...vs), pad = Math.max(0.05, (hi - lo) * 0.25);
+    const y0 = Math.max(0, lo - pad), y1 = hi + pad;
+    out += lineChart({ title: 'Prix aux 100 g', yMin: y0, yMax: y1, yFmt: t => t.toFixed(2), series: [{ name: 'Prix', color: SERIES[0],
+      points: pp.map(x => ({x: dms(x.a.date), y: x.v, tip: `${fmtDate(x.a.date)} · ${x.a.magasin || 'magasin ?'} : ${chf(num(x.a.prix))} (${chf(x.v)} /100 g)`})) }] });
+  }
+  return out;
+}
+let tipEl = null;
+function showTip(target){
+  const t = target.dataset.tip; if (!t) return;
+  if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'tip'; document.body.appendChild(tipEl); }
+  tipEl.textContent = t; tipEl.hidden = false;
+  const r = target.getBoundingClientRect(), w = Math.min(260, window.innerWidth - 24);
+  tipEl.style.maxWidth = w + 'px';
+  const left = Math.max(12, Math.min(window.innerWidth - tipEl.offsetWidth - 12, r.left + r.width/2 - tipEl.offsetWidth/2));
+  tipEl.style.left = left + 'px'; tipEl.style.top = Math.max(8, r.top - tipEl.offsetHeight - 8) + 'px';
+}
+const hideTip = () => { if (tipEl) tipEl.hidden = true; };
+document.addEventListener('pointerover', e => { const t = e.target.closest && e.target.closest('svg [data-tip]'); if (t) showTip(t); else if (!e.target.closest || !e.target.closest('.bar')) hideTip(); });
+document.addEventListener('pointerdown', e => { const t = e.target.closest && e.target.closest('svg [data-tip]'); if (t) showTip(t); else hideTip(); });
+document.addEventListener('scroll', hideTip, true);
+
+function openStats(){
+  const fs = alive(), crit = state.statCrit || 'all';
+  const val = f => crit === 'all' ? score(f) : critAvg(f, crit);
+  const critL = crit === 'all' ? 'Note globale' : CRIT.find(c => c.k === crit).l.replace(/ \(.*/, '');
+  const ranked = fs.map(f => ({id: f.id, label: f.nom || 'Sans nom', value: val(f), tip: `${f.nom} : ${fmt1(val(f))} / 5`})).filter(r => r.value != null).sort((a,b) => b.value - a.value);
+  const cheap = fs.map(f => ({id: f.id, label: f.nom || 'Sans nom', value: per100(f), tip: ''})).filter(r => r.value != null).sort((a,b) => a.value - b.value);
+  const sc = fs.map(f => ({id: f.id, label: f.nom || 'Sans nom', x: per100(f), y: score(f)})).filter(p => p.x && p.y != null).map(p => ({...p, tip: `${p.label} : ${fmt1(p.y)} / 5 · ${chf(p.x)} /100 g`}));
+  const ppl = people();
+  const timeline = lineChart({ title: 'Toutes les dégustations dans le temps', lines: false, yMin: 1, yMax: 5, yTicks: [1,2,3,4,5], yFmt: t => t + '★',
+    series: ppl.map(p => ({ name: p.nom, color: p.color, points: fs.flatMap(f => allAvis(f).filter(a => a.k === p.k).map(a => ({a, s: avisScore(a)})).filter(x => x.s != null).map(x => ({x: dms(x.a.date), y: x.s, tip: `${p.nom} · ${f.nom} · ${fmtDate(x.a.date)} : ${fmt1(x.s)} / 5`}))) })) });
+  const withHist = fs.filter(f => degusOf(f).length >= 2 || achatsOf(f).filter(a => per100Of(a, f)).length >= 2).sort((a,b) => keyOf(a.nom).localeCompare(keyOf(b.nom)));
+  const evoId = withHist.some(f => f.id === state.statFondue) ? state.statFondue : (withHist[0] || {}).id;
+  openSheet(`
+    <div class="sheethead"><h2>Graphiques</h2><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
+    ${fs.length ? '' : '<p class="hint">Crée et note quelques fondues pour voir les graphiques.</p>'}
+    <h3>Classement</h3>
+    <div class="chips light">${[{k:'all', l:'Note globale'}, ...CRIT.map(c => ({k: c.k, l: c.l.replace(/ \(.*/, '')}))].map(c => `<button class="chip" type="button" data-crit="${c.k}" aria-pressed="${crit === c.k}">${esc(c.l)}</button>`).join('')}</div>
+    ${barChart(ranked, {max: 5, fmt: v => fmt1(v) + ' / 5', title: critL + ', moyenne de tous les avis', empty: 'Aucune note pour ce critère.'})}
+    <h3>Prix</h3>
+    ${barChart(cheap, {fmt: v => chf(v), title: 'Prix aux 100 g (dernier prix connu)', empty: 'Aucun prix avec poids pour l’instant.'})}
+    <h3>Rapport qualité / prix</h3>
+    ${scatterChart(sc, 'Note globale selon le prix aux 100 g')}
+    <h3>Dans le temps</h3>
+    ${timeline || '<p class="hint">Pas encore de dégustation notée.</p>'}
+    <h3>Évolution d’une fondue</h3>
+    ${withHist.length ? `<div class="field"><select id="stF" aria-label="Fondue">${withHist.map(f => `<option value="${esc(f.id)}" ${f.id === evoId ? 'selected' : ''}>${esc(f.nom)}</option>`).join('')}</select></div>${evolutionHtml(D().fondues[evoId])}`
+      : '<p class="hint">Apparaît dès qu’une fondue a au moins 2 dégustations ou 2 prix.</p>'}
+  `, {type:'stats'});
+  const sh = $('#sheet');
+  sh.onclick = e => {
+    if (e.target.closest('[data-close]')) return closeSheet();
+    const c = e.target.closest('[data-crit]'); if (c) { state.statCrit = c.dataset.crit; const top = sh.scrollTop; openStats(); sh.scrollTop = top; return; }
+    const b = e.target.closest('.bar[data-open]'); if (b) { hideTip(); openDetail(b.dataset.open); }
+  };
+  sh.onchange = e => { if (e.target.id === 'stF') { state.statFondue = e.target.value; const top = sh.scrollTop; openStats(); sh.scrollTop = top; } };
 }
 
 /* ---------- Panneaux ---------- */
@@ -509,9 +697,9 @@ function closeSheet(fromBack){
 }
 // quand l'autre téléphone modifie la fiche ouverte, on la met à jour (sauf pendant une saisie)
 function refreshSheet(){
-  if (!sheetOpen || !sheetView || sheetView.type !== 'detail') return;
+  if (!sheetOpen || !sheetView || !['detail', 'stats'].includes(sheetView.type)) return;
   const a = document.activeElement; if (a && a.closest('#sheet') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
-  const top = $('#sheet').scrollTop; openDetail(sheetView.id); $('#sheet').scrollTop = top;
+  const top = $('#sheet').scrollTop; if (sheetView.type === 'stats') openStats(); else openDetail(sheetView.id, sheetView.deg); $('#sheet').scrollTop = top;
 }
 let viewerOpen = false;
 function openViewer(url){
@@ -541,57 +729,200 @@ function toast(msg, undo){
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').hidden = true; undoFn = null; }, undo ? 6000 : 2600);
 }
 
+/* ---------- Préremplir une fiche depuis une photo : code-barres (Open Food Facts) puis lecture de l'étiquette par IA (Gemini, clé gratuite) ---------- */
+const AI_MODELS = [['gemini-3.5-flash', {thinkingConfig: {thinkingLevel: 'low'}}], ['gemini-3.1-flash-lite', {}], ['gemini-3.5-flash', {}]];
+const aiKey = () => ((D().config || {}).geminiKey || '').trim();
+const AI_PROMPT = `Tu regardes la photo d'un produit pour fondue au fromage (emballage, étiquette, ticket de caisse ou caquelon), en Suisse.
+Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, de cette forme exacte :
+{"nom": string ou null, "marque": string ou null, "poids_g": nombre ou null, "prix_chf": nombre ou null, "portions": entier ou null,
+ "type": une valeur parmi ${JSON.stringify(TYPES)} ou null, "format": une valeur parmi ${JSON.stringify(FORMATS)} ou null,
+ "magasin": string ou null, "liquides": string ou null, "ajouts": string ou null}
+Règles :
+- nom : la dénomination du produit telle qu'imprimée (ex. « Fondue moitié-moitié »), sans la marque.
+- marque : le fabricant ou la marque du distributeur (ex. Gerber, Migros, Coop Qualité & Prix, nom de la fromagerie).
+- poids_g : le poids net en grammes (800 pour « 800 g », 1000 pour « 1 kg »).
+- prix_chf : le prix payé s'il est visible (étiquette de prix ou ticket), sinon null.
+- magasin : seulement s'il est écrit clairement (ticket, étiquette du magasin), sinon null.
+- liquides : les liquides contenus ou conseillés s'ils sont écrits (ex. « vin blanc, kirsch »), sinon null.
+- ajouts : seulement des ingrédients ajoutés en plus du fromage s'ils sont mis en avant (ex. « ail, poivre »), sinon null.
+- N'invente rien : mets null pour ce qui n'est pas lisible.`;
+function toCanvas(bmp, max=1600){ const s = Math.min(1, max / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width*s); c.height = Math.round(bmp.height*s); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); return c; }
+async function aiReadLabel(bmp){
+  const key = aiKey(); if (!key) return null;
+  const img = toCanvas(bmp).toDataURL('image/jpeg', 0.85).split(',')[1];
+  let lastErr = null;
+  for (const [model, extra] of AI_MODELS) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', signal: ctl.signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ contents: [{ parts: [{ text: AI_PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: img } }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0, ...extra } }) });
+      if (res.status === 404 || res.status === 400 || res.status === 429 || res.status >= 500) { lastErr = new Error('modèle ' + model + ' indisponible (' + res.status + ')'); continue; }
+      if (!res.ok) throw new Error('IA ' + res.status);
+      const data = await res.json();
+      const txt = ((((data.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('');
+      return JSON.parse(txt.replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, ''));
+    } catch (e) { lastErr = e; if (e.name === 'AbortError') break; if (!/indisponible/.test(e.message)) break; }
+    finally { clearTimeout(t); }
+  }
+  throw lastErr || new Error('IA');
+}
+async function readBarcode(bmp){
+  if (!('BarcodeDetector' in window)) return null;
+  try {
+    const det = new BarcodeDetector({formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e']});
+    const codes = await det.detect(bmp); return codes && codes[0] ? codes[0].rawValue : null;
+  } catch(e) { return null; }
+}
+async function offLookup(code){
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name_fr,product_name,brands,quantity,product_quantity,product_quantity_unit`, {cache:'no-store'});
+    if (!r.ok) return null; const j = await r.json(); const p = j && j.status === 1 && j.product; if (!p) return null;
+    const g = num(p.product_quantity) && (!p.product_quantity_unit || /^g$/i.test(p.product_quantity_unit)) ? num(p.product_quantity) : (() => { const m = String(p.quantity||'').match(/([\d.,]+)\s*(kg|g)\b/i); return m ? num(m[1]) * (/kg/i.test(m[2]) ? 1000 : 1) : null; })();
+    return { nom: p.product_name_fr || p.product_name || null, marque: String(p.brands || '').split(',')[0].trim() || null, poids_g: g };
+  } catch(e) { return null; }
+}
+// renvoie {fields, sources, msg}
+async function prefillFromPhoto(file){
+  const bmp = await createImageBitmap(await shrink(file, 2000, 0.92));
+  const sources = [], fields = {};
+  const code = await readBarcode(bmp);
+  const [off, ai] = await Promise.all([code ? offLookup(code) : null, aiReadLabel(bmp).catch(e => ({_err: e}))]);
+  if (off) { sources.push('code-barres ' + code); Object.entries(off).forEach(([k, v]) => { if (v != null && v !== '') fields[k] = v; }); }
+  if (ai && !ai._err) { sources.push('lecture de l’étiquette'); Object.entries(ai).forEach(([k, v]) => { if (v != null && v !== '' && fields[k] == null) fields[k] = v; }); }
+  let msg;
+  if (sources.length && Object.keys(fields).length) msg = '✅ Rempli d’après : ' + sources.join(' + ') + '. Vérifie et corrige si besoin.';
+  else if (!aiKey()) msg = code ? 'Code-barres lu, mais produit inconnu d’Open Food Facts. Pour lire l’étiquette, ajoute une clé IA gratuite dans ⚙ Réglages.' : 'Aucun code-barres trouvé. Pour lire l’étiquette, ajoute une clé IA gratuite dans ⚙ Réglages.';
+  else msg = ai && ai._err ? 'La lecture de l’étiquette n’a pas marché (' + ai._err.message + '). Remplis à la main.' : 'Rien de lisible sur cette photo. Remplis à la main.';
+  return { fields, msg };
+}
+
 /* ---------- Fiche d'une fondue ---------- */
 function rateHtml(val, attrs){ return `<div class="rate" ${attrs}>${[1,2,3,4,5].map(n => `<button type="button" data-v="${n}" class="${val >= n ? 'on' : ''}" aria-label="${n} sur 5">★</button>`).join('')}</div>`; }
-function openDetail(id){
+function avisReadHtml(a){
+  return `${CRIT.map(c => `<div class="crit"><span>${c.l}</span><span>${starsHtml(a[c.k] >= 1 ? a[c.k] : null)}</span></div>`).join('')}
+    ${a.rachat != null ? `<div class="crit"><span>On la rachète ?</span><b>${a.rachat ? '👍 Oui' : '👎 Non'}</b></div>` : ''}
+    ${a.commentaire ? `<p class="quote">« ${esc(a.commentaire)} »</p>` : ''}`;
+}
+function newDegustation(id){
+  const f = D().fondues[id]; f.degustations = f.degustations || {};
+  const k = 'd' + uid(); f.degustations[k] = {date: today(), at: Date.now(), by: cfg.name, avis: {}};
+  return k;
+}
+function openDetail(id, degSel){
   const f = D().fondues[id]; if (!f || f.deleted) return closeSheet();
-  const phs = photosOf(f), p = per100(f), s = score(f), mine = (f.avis||{})[me()] || {};
-  const others = avisOf(f).filter(a => a.k !== me());
+  const prev = sheetView && sheetView.type === 'detail' && sheetView.id === id ? sheetView : {};
+  const degs = degusOf(f);
+  let dk = degSel || prev.deg; if (!degs.some(d => d.k === dk)) dk = (degs[degs.length-1] || {}).k;
+  const deg = degs.find(d => d.k === dk);
+  const phs = photosOf(f), p = per100(f), s = score(f), la = lastAchat(f), ach = achatsOf(f).slice().reverse();
+  const mine = deg ? (deg.avis||{})[me()] || {} : {};
+  const others = deg ? Object.entries(deg.avis||{}).filter(([k]) => k !== me()) : [];
+  const nAvis = allAvis(f).filter(a => avisScore(a) != null).length;
   const info = [
-    ['Prix', f.prix ? chf(num(f.prix)) : '—'], ['Poids', f.poids ? num(f.poids) + ' g' : '—'],
+    ['Prix actuel', la ? chf(num(la.prix)) : '—'], ['Poids', (num(la && la.poids) || num(f.poids)) ? (num(la && la.poids) || num(f.poids)) + ' g' : '—'],
     ['Prix aux 100 g', chf(p)], ['Prix au kilo', p ? chf(p*10) : '—'],
-    ['Où la trouver', f.magasin || '—'], ['Type', [f.type, f.format].filter(Boolean).join(' · ') || '—'],
-    ['Portions', f.portions || '—'], ['Dégustée le', f.date ? new Date(f.date + 'T12:00').toLocaleDateString('fr-CH', {day:'numeric', month:'long', year:'numeric'}) : '—'],
+    ['Où la trouver', shopOf(f) || '—'], ['Type', [f.type, f.format].filter(Boolean).join(' · ') || '—'],
+    ['Portions', f.portions || '—'], ['Dégustations', degs.length || '—'],
   ];
+  const evo = evolutionHtml(f);
   openSheet(`
     <div class="sheethead"><div><h2>${esc(f.nom || 'Sans nom')}</h2><div class="hint">${esc(f.marque || '')}</div></div><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
     <div class="photos">${phs.map(ph => `<button class="ph" type="button" data-photo="${esc(ph)}" data-view="${esc(ph)}">Photo en cours d’envoi…</button>`).join('')}
       <label class="ph add filebtn">📷<span>Ajouter des photos</span><input type="file" accept="image/*" multiple id="dPhotos" hidden></label></div>
     <h3>Note</h3>
     <div class="card">
-      <div class="avg"><span class="big">${fmt1(s)}</span>${starsHtml(s)}<span class="hint">${avisOf(f).filter(a => avisScore(a) != null).length} avis</span></div>
+      <div class="avg"><span class="big">${fmt1(s)}</span>${starsHtml(s)}<span class="hint">${nAvis} avis</span></div>
       ${CRIT.map(c => `<div class="crit"><span>${c.l}</span><span>${starsHtml(critAvg(f, c.k))}</span></div>`).join('')}
     </div>
     <h3>Infos</h3>
     <div class="info">${info.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}
       ${f.notes ? `<div class="wide"><small>Notes</small><div class="quote">${esc(f.notes)}</div></div>` : ''}</div>
-    <h3>Mon avis (${esc(cfg.name)})</h3>
+
+    <h3>Dégustations</h3>
+    <div class="chips light">${degs.map(d => `<button class="chip" type="button" data-deg="${esc(d.k)}" aria-pressed="${d.k === dk}">${esc(shortDate(d.date))}</button>`).join('')}<button class="chip add" type="button" data-newdeg>＋ Nouvelle</button></div>
+    ${deg ? `
     <div class="card" id="myAvis">
+      <div class="field" style="margin-top:0"><label for="dDate">Date de cette dégustation</label><input id="dDate" type="date" value="${esc(deg.date||'')}"></div>
+      <div class="field"><label for="dLiq">Liquides ajoutés</label><input id="dLiq" value="${esc(deg.liquides||'')}" placeholder="ex. vin blanc 3 dl, kirsch 2 cl"></div>
+      <div class="quick">${LIQUIDES.map(x => `<button type="button" data-add="dLiq">${esc(x)}</button>`).join('')}</div>
+      <div class="field"><label for="dAjo">Aliments ajoutés</label><input id="dAjo" value="${esc(deg.ajouts||'')}" placeholder="ex. ail, poivre, pain de campagne"></div>
+      <div class="quick">${AJOUTS.map(x => `<button type="button" data-add="dAjo">${esc(x)}</button>`).join('')}</div>
+      <p class="who" style="margin-top:12px">Mon avis (${esc(cfg.name)})</p>
       ${CRIT.map(c => `<div class="crit"><span>${c.l}</span>${rateHtml(mine[c.k] || 0, `data-crit="${c.k}"`)}</div>`).join('')}
       <div class="crit"><span>On la rachète ?</span><div class="yn">${[['oui', true, '👍 Oui'], ['non', false, '👎 Non']].map(([k, v, l]) => `<button type="button" data-rachat="${k}" class="${mine.rachat === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="field"><label for="dCom">Mon commentaire</label><textarea id="dCom" rows="3" placeholder="Texture, goût, avec quoi on l’a mangée…">${esc(mine.commentaire || '')}</textarea></div>
+      ${others.map(([k, a]) => `<p class="who" style="margin-top:16px">Avis de ${esc(a.nom || k)}</p>${avisReadHtml(a)}`).join('')}
+      <div class="actions"><button class="btn ghost small" type="button" data-dupdeg>⧉ Dupliquer pour une nouvelle dégustation</button><button class="btn danger small" type="button" data-deldeg>Supprimer</button></div>
+    </div>` : `<p class="hint">Aucune dégustation. Touche « ＋ Nouvelle » pour noter cette fondue.</p>`}
+
+    <h3>Prix</h3>
+    <div class="card">
+      ${ach.length ? ach.map(a => `<div class="crit pricerow" data-editach="${esc(a.k)}"><span>${esc(shortDate(a.date))}${a.magasin ? ' · ' + esc(a.magasin) : ''}<br><small class="hint">${per100Of(a, f) ? esc(chf(per100Of(a, f))) + ' /100 g' : ''}${a.by ? ' · noté par ' + esc(a.by) : ''}</small></span><span><b>${esc(chf(num(a.prix)))}</b> ✏️ <button class="close small" type="button" data-delach="${esc(a.k)}" aria-label="Supprimer ce prix">✕</button></span></div>`).join('') : '<p class="hint" style="margin:0">Aucun prix pour l’instant.</p>'}
+      <form id="aForm" class="addprice" autocomplete="off">
+        <div class="row3">
+          <div class="field"><label for="aPrix">Prix (CHF)</label><input id="aPrix" inputmode="decimal" placeholder="${esc(la ? la.prix : '12.90')}" required></div>
+          <div class="field"><label for="aPoids">Poids (g)</label><input id="aPoids" inputmode="decimal" placeholder="${esc(f.poids || '800')}"></div>
+          <div class="field"><label for="aDate">Date</label><input id="aDate" type="date" value="${today()}"></div>
+        </div>
+        <div class="field"><label for="aMag">Magasin</label><input id="aMag" list="shops2" value="${esc(shopOf(f))}"><datalist id="shops2">${[...new Set(alive().flatMap(x => achatsOf(x).map(a => a.magasin)).filter(Boolean))].sort().map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>
+        <div class="actions"><button class="btn ghost" type="submit" id="aBtn">＋ Ajouter ce prix</button></div>
+      </form>
     </div>
-    ${others.map(a => `<h3>Avis de ${esc(a.nom || a.k)}</h3><div class="card">
-      ${CRIT.map(c => `<div class="crit"><span>${c.l}</span><span>${starsHtml(a[c.k] >= 1 ? a[c.k] : null)}</span></div>`).join('')}
-      ${a.rachat != null ? `<div class="crit"><span>On la rachète ?</span><b>${a.rachat ? '👍 Oui' : '👎 Non'}</b></div>` : ''}
-      ${a.commentaire ? `<p class="quote">« ${esc(a.commentaire)} »</p>` : ''}</div>`).join('')}
-    <div class="actions"><button class="btn ghost" type="button" data-edit>✏️ Modifier les infos</button><button class="btn danger" type="button" data-delete>Supprimer</button></div>
-  `, {type:'detail', id});
+    ${evo ? `<h3>Évolution</h3>${evo}` : ''}
+    <div class="actions"><button class="btn ghost" type="button" data-edit>✏️ Modifier les infos</button><button class="btn ghost" type="button" data-dupfiche>⧉ Dupliquer la fiche</button></div>
+    <div class="actions"><button class="btn danger" type="button" data-delete>Supprimer la fiche</button></div>
+  `, {type:'detail', id, deg: dk});
   hydratePhotos($('#sheet'));
   const sh = $('#sheet');
   const saveAvis = patch => {
-    const cur = D().fondues[id]; if (!cur) return;
-    cur.avis = cur.avis || {};
-    cur.avis[me()] = {...(cur.avis[me()] || {}), ...patch, nom: cfg.name, updatedAt: Date.now()};
+    const cur = D().fondues[id]; const d = cur && cur.degustations && cur.degustations[dk]; if (!d) return;
+    d.avis = d.avis || {};
+    d.avis[me()] = {...(d.avis[me()] || {}), ...patch, nom: cfg.name, updatedAt: Date.now()};
     dataFile.changed();
   };
+  let editAch = null;
+  const saveDeg = patch => { const d = D().fondues[id].degustations[dk]; Object.assign(d, patch, {at: Date.now()}); dataFile.changed(); };
+  const myAvis = () => ((((D().fondues[id] || {}).degustations || {})[dk] || {}).avis || {})[me()] || {};
   sh.onclick = async e => {
-    if (e.target.closest('[data-close]')) return closeSheet();
+    if (e.target.closest('[data-close]') && !e.target.closest('[data-delach]')) return closeSheet();
     const r = e.target.closest('[data-crit] button');
-    if (r) { const k = r.parentElement.dataset.crit, v = +r.dataset.v; const cur = ((D().fondues[id].avis||{})[me()]||{})[k]; saveAvis({[k]: cur === v ? null : v}); return; }
+    if (r) { const k = r.parentElement.dataset.crit, v = +r.dataset.v; saveAvis({[k]: myAvis()[k] === v ? null : v}); return; }
     const y = e.target.closest('[data-rachat]');
-    if (y) { const v = y.dataset.rachat === 'oui'; const cur = ((D().fondues[id].avis||{})[me()]||{}).rachat; saveAvis({rachat: cur === v ? null : v}); return; }
-    const del = e.target.closest('.ph .del');
+    if (y) { const v = y.dataset.rachat === 'oui'; saveAvis({rachat: myAvis().rachat === v ? null : v}); return; }
+    const dg = e.target.closest('[data-deg]'); if (dg) return openDetail(id, dg.dataset.deg);
+    if (e.target.closest('[data-newdeg]')) { const k = newDegustation(id); dataFile.changed(); toast('Nouvelle dégustation : donne ta note !'); return openDetail(id, k); }
+    const qa = e.target.closest('[data-add]');
+    if (qa) { const inp = $('#' + qa.dataset.add); const parts = inp.value.split(',').map(x => x.trim()).filter(Boolean); if (!parts.some(x => keyOf(x).startsWith(keyOf(qa.textContent)))) parts.push(qa.textContent.toLowerCase()); inp.value = parts.join(', '); saveDeg({[inp.id === 'dLiq' ? 'liquides' : 'ajouts']: inp.value}); return; }
+    if (e.target.closest('[data-dupdeg]')) {
+      const src = D().fondues[id].degustations[dk]; const k = 'd' + uid();
+      D().fondues[id].degustations[k] = {date: today(), at: Date.now(), by: cfg.name, liquides: src.liquides || '', ajouts: src.ajouts || '', avis: {}};
+      dataFile.changed(); toast('Dégustation dupliquée (liquides et ajouts repris) : donne ta note !'); return openDetail(id, k);
+    }
+    if (e.target.closest('[data-dupfiche]')) {
+      const src = D().fondues[id], nid = uid(), now = Date.now(), la2 = lastAchat(src), last = degusOf(src).pop();
+      const copy = {id: nid, nom: src.nom + ' (copie)', marque: src.marque || '', magasin: shopOf(src), type: src.type || '', format: src.format || '', poids: src.poids || '', portions: src.portions || '', notes: src.notes || '',
+        createdAt: now, createdBy: cfg.name, updatedAt: now, updatedBy: cfg.name, photos: {}, achats: {}, degustations: {}};
+      if (la2) copy.achats['a' + uid()] = {date: today(), prix: la2.prix, poids: la2.poids || '', magasin: la2.magasin || '', at: now, by: cfg.name};
+      const dk2 = 'd' + uid(); copy.degustations[dk2] = {date: today(), at: now, by: cfg.name, liquides: (last||{}).liquides || '', ajouts: (last||{}).ajouts || '', avis: {}};
+      D().fondues[nid] = copy; dataFile.changed(); toast('Fiche dupliquée : modifie ce qui change'); return openEdit(nid);
+    }
+    const ea = e.target.closest('[data-editach]');
+    if (ea && !e.target.closest('[data-delach]')) {
+      const a = D().fondues[id].achats[ea.dataset.editach]; editAch = ea.dataset.editach;
+      $('#aPrix').value = a.prix || ''; $('#aPoids').value = a.poids || ''; $('#aDate').value = a.date || ''; $('#aMag').value = a.magasin || '';
+      $('#aBtn').textContent = 'Enregistrer ce prix'; $('#aForm').scrollIntoView({block:'center', behavior:'smooth'}); return;
+    }
+    if (e.target.closest('[data-deldeg]')) {
+      const d = D().fondues[id].degustations[dk]; d.del = true; d.at = Date.now(); dataFile.changed(); openDetail(id);
+      return toast('Dégustation supprimée', () => { const d2 = D().fondues[id].degustations[dk]; d2.del = false; d2.at = Date.now(); dataFile.changed(); openDetail(id, dk); });
+    }
+    const da = e.target.closest('[data-delach]');
+    if (da) {
+      const a = D().fondues[id].achats[da.dataset.delach]; a.del = true; a.at = Date.now(); dataFile.changed(); openDetail(id);
+      return toast('Prix supprimé', () => { a.del = false; a.at = Date.now(); dataFile.changed(); openDetail(id); });
+    }
     const v = e.target.closest('[data-view]');
     if (v) { const u = await photoURL(v.dataset.view); if (u) openViewer(u); return; }
     if (e.target.closest('[data-edit]')) return openEdit(id);
@@ -601,9 +932,22 @@ function openDetail(id){
     }
   };
   let comTimer = null;
-  sh.oninput = e => { if (e.target.id === 'dCom') { clearTimeout(comTimer); const v = e.target.value; comTimer = setTimeout(() => saveAvis({commentaire: v.trim()}), 800); } };
+  sh.oninput = e => {
+    if (e.target.id === 'dCom') { clearTimeout(comTimer); const v = e.target.value; comTimer = setTimeout(() => saveAvis({commentaire: v.trim()}), 800); }
+    if (e.target.id === 'dLiq' || e.target.id === 'dAjo') { clearTimeout(comTimer); const f2 = e.target.id === 'dLiq' ? 'liquides' : 'ajouts', v = e.target.value; comTimer = setTimeout(() => saveDeg({[f2]: v.trim()}), 800); }
+  };
+  $('#aForm').onsubmit = e => {
+    e.preventDefault();
+    const prix = $('#aPrix').value.trim().replace(',', '.'); if (!num(prix)) { $('#aPrix').focus(); return; }
+    const cur = D().fondues[id]; cur.achats = cur.achats || {};
+    const k = editAch || ('a' + uid()), old = cur.achats[k] || {};
+    cur.achats[k] = {...old, date: $('#aDate').value || today(), prix, poids: $('#aPoids').value.trim().replace(',', '.'), magasin: $('#aMag').value.trim(), at: Date.now(), by: old.by || cfg.name};
+    dataFile.changed(); toast(editAch ? 'Prix modifié' : 'Prix ajouté'); openDetail(id);
+  };
   sh.onchange = async e => {
     if (e.target.id === 'dCom') { clearTimeout(comTimer); saveAvis({commentaire: e.target.value.trim()}); return; }
+    if (e.target.id === 'dLiq' || e.target.id === 'dAjo') { clearTimeout(comTimer); saveDeg({[e.target.id === 'dLiq' ? 'liquides' : 'ajouts']: e.target.value.trim()}); return; }
+    if (e.target.id === 'dDate') { const d = D().fondues[id].degustations[dk]; d.date = e.target.value; d.at = Date.now(); dataFile.changed(); return; }
     if (e.target.id === 'dPhotos') {
       const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
       toast(files.length > 1 ? 'Ajout des photos…' : 'Ajout de la photo…');
@@ -620,36 +964,38 @@ function openDetail(id){
 function openEdit(id){
   const isNew = !id;
   const fid = id || uid();
-  const f = isNew ? {id: fid, date: new Date().toISOString().slice(0,10)} : D().fondues[id];
+  const f = isNew ? {id: fid} : D().fondues[id];
   const photos = isNew ? [] : photosOf(f);
   const newPhotos = [];
-  const shops = [...new Set(alive().map(x => (x.magasin||'').trim()).filter(Boolean))].sort();
+  const shops = [...new Set(alive().flatMap(x => [x.magasin, ...achatsOf(x).map(a => a.magasin)]).map(s => (s||'').trim()).filter(Boolean))].sort();
   const brands = [...new Set(alive().map(x => (x.marque||'').trim()).filter(Boolean))].sort();
   const opt = (list, sel) => '<option value="">—</option>' + list.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
   openSheet(`
     <div class="sheethead"><h2>${isNew ? 'Nouvelle fondue' : 'Modifier la fiche'}</h2><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
     <form id="eForm" autocomplete="off">
+      <label class="btn filebtn" style="width:100%">📷 Photo de l’emballage : remplir automatiquement<input type="file" accept="image/*" id="eScan" hidden></label>
+      <p class="hint" id="eScanMsg">${aiKey() ? 'Le code-barres et l’étiquette sont lus pour préremplir la fiche.' : 'Le code-barres est lu (Open Food Facts). Ajoute une clé IA gratuite dans ⚙ Réglages pour lire aussi l’étiquette.'}</p>
       <div class="field"><label for="eNom">Nom du produit</label><input id="eNom" required value="${esc(f.nom||'')}" placeholder="ex. Fondue moitié-moitié" autocapitalize="sentences"></div>
       <div class="field"><label for="eMarque">Marque</label><input id="eMarque" list="brands" value="${esc(f.marque||'')}" placeholder="ex. Gerber, Migros, fromagerie du village"><datalist id="brands">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></div>
-      <div class="field"><label for="eMag">Où la trouver</label><input id="eMag" list="shops" value="${esc(f.magasin||'')}" placeholder="ex. Coop Bulle, laiterie de…"><datalist id="shops">${shops.map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>
+      ${isNew ? `<div class="field"><label for="eMag">Où la trouver</label><input id="eMag" list="shops" placeholder="ex. Coop Bulle, laiterie de…"><datalist id="shops">${shops.map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>` : ''}
       <div class="row2">
         <div class="field"><label for="eType">Type</label><select id="eType">${opt(TYPES, f.type)}</select></div>
         <div class="field"><label for="eFormat">Format</label><select id="eFormat">${opt(FORMATS, f.format)}</select></div>
       </div>
       <div class="row3">
-        <div class="field"><label for="ePrix">Prix (CHF)</label><input id="ePrix" inputmode="decimal" value="${esc(f.prix||'')}" placeholder="12.90"></div>
+        ${isNew ? `<div class="field"><label for="ePrix">Prix (CHF)</label><input id="ePrix" inputmode="decimal" placeholder="12.90"></div>` : ''}
         <div class="field"><label for="ePoids">Poids (g)</label><input id="ePoids" inputmode="decimal" value="${esc(f.poids||'')}" placeholder="800"></div>
         <div class="field"><label for="ePort">Portions</label><input id="ePort" inputmode="numeric" value="${esc(f.portions||'')}" placeholder="4"></div>
       </div>
-      <p class="calc" id="eCalc"></p>
-      <div class="field"><label for="eDate">Dégustée le</label><input id="eDate" type="date" value="${esc(f.date||'')}"></div>
+      ${isNew ? `<p class="calc" id="eCalc"></p><div class="field"><label for="eDate">Dégustée le</label><input id="eDate" type="date" value="${today()}"></div>
+        <div class="field"><label for="eLiq">Liquides ajoutés</label><input id="eLiq" placeholder="ex. vin blanc 3 dl, kirsch 2 cl"></div>
+        <div class="field"><label for="eAjo">Aliments ajoutés</label><input id="eAjo" placeholder="ex. ail, poivre, pain de campagne"></div>` : `<p class="hint">Les prix et les dates de dégustation se gèrent dans la fiche, pour garder l’historique.</p>`}
       <div class="field"><label for="eNotes">Notes (ingrédients ajoutés, vin, astuces…)</label><textarea id="eNotes" rows="3">${esc(f.notes||'')}</textarea></div>
-      ${isNew ? `<div class="field"><label>Photos</label></div><div class="photos" id="ePh"><label class="ph add filebtn">📷<span>Ajouter des photos</span><input type="file" accept="image/*" multiple id="ePhotos" hidden></label></div>`
-        : `<div class="field"><label>Photos</label></div><div class="photos">${photos.map(ph => `<div class="ph" data-photo="${esc(ph)}"><button class="del" type="button" data-delph="${esc(ph)}" aria-label="Retirer la photo">✕</button></div>`).join('') || '<span class="hint">Aucune photo. Ajoute-les depuis la fiche.</span>'}</div>`}
+      <div class="field"><label>Photos</label></div><div class="photos" id="ePh">${photos.map(ph => `<div class="ph" data-photo="${esc(ph)}"><button class="del" type="button" data-delph="${esc(ph)}" aria-label="Retirer la photo">✕</button></div>`).join('')}<label class="ph add filebtn">📷<span>Ajouter des photos</span><input type="file" accept="image/*" multiple id="ePhotos" hidden></label></div>
       <div class="actions"><button class="btn" type="submit">${isNew ? 'Créer la fiche' : 'Enregistrer'}</button></div>
     </form>`, {type:'edit', id: fid});
   hydratePhotos($('#sheet'));
-  const calc = () => { const p = num($('#ePrix').value), g = num($('#ePoids').value), n = num($('#ePort').value); $('#eCalc').textContent = p && g ? `= ${chf(p/g*100)} aux 100 g · ${chf(p/g*1000)} le kilo${n ? ` · ${chf(p/n)} par personne` : ''}` : ''; };
+  const calc = () => { if (!isNew) return; const p = num($('#ePrix').value), g = num($('#ePoids').value), n = num($('#ePort').value); $('#eCalc').textContent = p && g ? `= ${chf(p/g*100)} aux 100 g · ${chf(p/g*1000)} le kilo${n ? ` · ${chf(p/n)} par personne` : ''}` : ''; };
   calc();
   const removed = new Set();
   const sh = $('#sheet');
@@ -659,33 +1005,53 @@ function openEdit(id){
     const d = e.target.closest('[data-delph]');
     if (d) { e.preventDefault(); removed.add(d.dataset.delph); d.parentElement.remove(); }
   };
+  const addPreview = path => { const el = document.createElement('div'); el.className = 'ph'; el.dataset.photo = path; $('#ePh').insertBefore(el, $('#ePh').lastElementChild); hydratePhotos($('#ePh')); };
   sh.onchange = async e => {
+    if (e.target.id === 'eScan') {
+      const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+      $('#eScanMsg').textContent = '⏳ Lecture de la photo…';
+      try { const path = await addPhoto(file, fid); newPhotos.push(path); addPreview(path); } catch(err) {}
+      try {
+        const {fields, msg} = await prefillFromPhoto(file);
+        const set = (sel, v) => { const el = $(sel); if (el && v != null && v !== '' && !el.value.trim()) el.value = String(v); };
+        set('#eNom', fields.nom); set('#eMarque', fields.marque); set('#ePoids', num(fields.poids_g)); set('#ePort', parseInt(fields.portions) || null);
+        set('#ePrix', num(fields.prix_chf)); set('#eMag', fields.magasin); set('#eLiq', fields.liquides); set('#eAjo', fields.ajouts);
+        if (TYPES.includes(fields.type) && !$('#eType').value) $('#eType').value = fields.type;
+        if (FORMATS.includes(fields.format) && !$('#eFormat').value) $('#eFormat').value = fields.format;
+        calc(); $('#eScanMsg').textContent = msg;
+      } catch(err) { $('#eScanMsg').textContent = 'Cette photo n’a pas pu être lue. Remplis à la main.'; }
+      return;
+    }
     if (e.target.id !== 'ePhotos') return;
     const files = [...e.target.files]; e.target.value = '';
     for (const file of files) {
-      try {
-        const path = await addPhoto(file, fid); newPhotos.push(path);
-        const el = document.createElement('div'); el.className = 'ph'; el.dataset.photo = path;
-        $('#ePh').insertBefore(el, $('#ePh').lastElementChild); hydratePhotos($('#ePh'));
-      } catch(err) { toast('Cette image n’a pas pu être lue.'); }
+      try { const path = await addPhoto(file, fid); newPhotos.push(path); addPreview(path); }
+      catch(err) { toast('Cette image n’a pas pu être lue.'); }
     }
   };
   $('#eForm').onsubmit = e => {
     e.preventDefault();
     const nom = $('#eNom').value.trim(); if (!nom) return;
     const now = Date.now();
-    const cur = D().fondues[fid] || {id: fid, createdAt: now, createdBy: cfg.name, avis: {}, photos: {}};
+    const cur = D().fondues[fid] || {id: fid, createdAt: now, createdBy: cfg.name, degustations: {}, achats: {}, photos: {}};
     Object.assign(cur, {
-      nom, marque: $('#eMarque').value.trim(), magasin: $('#eMag').value.trim(), type: $('#eType').value, format: $('#eFormat').value,
-      prix: $('#ePrix').value.trim().replace(',', '.'), poids: $('#ePoids').value.trim().replace(',', '.'), portions: $('#ePort').value.trim(),
-      date: $('#eDate').value, notes: $('#eNotes').value.trim(), updatedAt: now, updatedBy: cfg.name,
+      nom, marque: $('#eMarque').value.trim(), type: $('#eType').value, format: $('#eFormat').value,
+      poids: $('#ePoids').value.trim().replace(',', '.'), portions: $('#ePort').value.trim(),
+      notes: $('#eNotes').value.trim(), updatedAt: now, updatedBy: cfg.name,
     });
+    let deg;
+    if (isNew) {
+      const date = $('#eDate').value || today(), mag = $('#eMag').value.trim(), prix = $('#ePrix').value.trim().replace(',', '.');
+      cur.magasin = mag;
+      if (num(prix)) cur.achats['a' + uid()] = {date, prix, poids: cur.poids, magasin: mag, at: now, by: cfg.name};
+      deg = 'd' + uid(); cur.degustations[deg] = {date, at: now, by: cfg.name, liquides: $('#eLiq').value.trim(), ajouts: $('#eAjo').value.trim(), avis: {}};
+    }
     cur.photos = cur.photos || {};
     newPhotos.forEach((p, i) => cur.photos[p] = {at: now + i, by: cfg.name});
     removed.forEach(p => { cur.photos[p] = {...(cur.photos[p]||{}), del: true, at: now}; });
     D().fondues[fid] = cur; dataFile.changed();
     toast(isNew ? 'Fiche créée : donne ta note !' : 'Fiche enregistrée');
-    openDetail(fid);
+    openDetail(fid, deg);
   };
 }
 
@@ -695,6 +1061,10 @@ function openSettings(){
     <div class="sheethead"><h2>Réglages</h2><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
     <div class="field"><label for="sName">Mon prénom</label><input id="sName" value="${esc(cfg.name)}"></div>
     <div class="actions"><button class="btn" type="button" id="sSave">Enregistrer</button></div>
+    <h3>Lecture des étiquettes (optionnel)</h3>
+    <div class="field"><label for="sAi">Clé IA Gemini (gratuite)</label><input id="sAi" value="${esc(aiKey())}" placeholder="AIza…" autocapitalize="off" spellcheck="false"></div>
+    <p class="hint">${aiKey() ? '✅ Clé enregistrée : les photos d’emballage sont lues par l’IA (partagée avec les téléphones reliés).' : 'Sans clé, seul le code-barres est lu.'} Tu peux reprendre la clé de l’app recettes, ou <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">créer une clé gratuite</a>.</p>
+    <div class="actions"><button class="btn ghost" type="button" id="sAiSave">Enregistrer la clé</button></div>
     <h3>Ton collègue</h3>
     <div class="actions"><button class="btn ghost" type="button" id="sInvite">📨 Inviter quelqu’un</button></div>
     <h3>Téléphones reliés</h3>
@@ -707,6 +1077,7 @@ function openSettings(){
     if (e.target.closest('[data-close]')) return closeSheet();
     if (e.target.id === 'sSave') { const n = $('#sName').value.trim(); if (n && n !== cfg.name) { cfg.name = n; saveCfg(); noteDevice(); } closeSheet(); toast('Enregistré'); }
     if (e.target.id === 'sInvite') openInvite();
+    if (e.target.id === 'sAiSave') { const k = $('#sAi').value.trim(); if (k !== aiKey()) { D().config = {...(D().config || {}), geminiKey: k, updatedAt: Date.now()}; dataFile.changed(); } toast(k ? 'Clé enregistrée' : 'Clé retirée'); openSettings(); }
     if (e.target.id === 'sOut') { closeSheet(); showSetup(true); }
   };
 }
@@ -2057,6 +2428,7 @@ $('#sorts').onclick = e => { const b = e.target.closest('[data-sort]'); if (!b) 
 $('#q').oninput = e => { state.q = e.target.value; render(); };
 $('#addBtn').onclick = () => openEdit(null);
 $('#openSettings').onclick = openSettings;
+$('#openStats').onclick = openStats;
 $('#status').onclick = () => { if (state.status === 'auth') showSetup(true); else { FILES.forEach(f => f.etag = null); pullAll(); toast({ok:'Tout est synchronisé', saving:'Envoi en cours…', offline:'Hors ligne : tout est gardé sur le téléphone'}[state.status] || 'Connexion…'); } };
 $('#toastUndo').onclick = () => { if (undoFn) undoFn(); undoFn = null; $('#toast').hidden = true; };
 $('#scrim').onclick = e => { if (e.target.id === 'scrim') closeSheet(); };
