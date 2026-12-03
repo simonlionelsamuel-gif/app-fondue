@@ -246,7 +246,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
 const chf = n => n == null ? '—' : 'CHF ' + n.toFixed(2);
 
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 /* ---------- Configuration GitHub ---------- */
 const GH = { owner:'simonlionelsamuel-gif', repo:'app-fondue-data', branch:'main' };
@@ -930,6 +930,34 @@ function openDetail(id, degSel){
     <div class="sheethead"><div><h2>${esc(f.nom || 'Sans nom')}</h2><div class="hint">${esc(f.marque || '')}</div></div><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
     <div class="photos">${phs.map(ph => `<button class="ph" type="button" data-photo="${esc(ph)}" data-view="${esc(ph)}">Photo en cours d’envoi…</button>`).join('')}
       <label class="ph add filebtn">📷<span>Ajouter des photos</span><input type="file" accept="image/*" multiple id="dPhotos" hidden></label></div>
+    <h3>⭐ Dégustations et notes (une fiche par personne)</h3>
+    <div class="card">
+      ${degs.length ? degs.slice().reverse().map(t => `<button class="degrow ${t.key === dk ? 'on' : ''}" type="button" data-deg="${esc(t.key)}"><span><b>${esc(shortDate(t.date))} · ${esc(t.nom || t.who)}</b><br><small class="hint">${esc(profLabel(profKey(t)))}</small></span><span class="score">${fmt1(avisScore(t))}</span></button>`).join('') : '<p class="hint" style="margin:0">Aucune dégustation pour l’instant.</p>'}
+      <div class="actions"><button class="btn" type="button" data-newdeg>${degs.some(t => t.who === me()) ? '＋ Nouvelle dégustation' : '⭐ Noter cette fondue'}</button></div>
+    </div>
+    ${deg ? (isMine ? `
+    <div class="card" id="myAvis" style="margin-top:12px">
+      <p class="who">Ma fiche (${esc(cfg.name)})</p>
+      <div class="field"><label for="dDate">Date de la dégustation</label><input id="dDate" type="date" value="${esc(deg.date||'')}"></div>
+      ${CRIT.map(c => `<div class="crit"><span>${c.l}</span>${rateHtml(deg[c.k] || 0, `data-crit="${c.k}"`)}</div>`).join('')}
+      <div class="crit"><span>On la rachète&nbsp;?</span><div class="yn">${[['oui', true, '👍 Oui'], ['non', false, '👎 Non']].map(([k, v, l]) => `<button type="button" data-rachat="${k}" class="${deg.rachat === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="field"><label for="dCom">Mon commentaire</label><textarea id="dCom" rows="3" placeholder="Texture, goût, avec quoi on l’a mangée…">${esc(deg.commentaire || '')}</textarea></div>
+      <div class="field"><label for="dLiq">Liquides ajoutés</label><input id="dLiq" value="${esc(deg.liquides||'')}" placeholder="ex. vin blanc 3 dl, kirsch 2 cl"></div>
+      <div class="quick">${LIQUIDES.map(x => `<button type="button" data-add="dLiq">${esc(x)}</button>`).join('')}<label class="quickphoto filebtn">📷 Photo du liquide<input type="file" accept="image/*" id="dLiqPh" hidden></label></div>
+      <div class="field"><label for="dAjo">Aliments ajoutés</label><input id="dAjo" value="${esc(deg.ajouts||'')}" placeholder="ex. ail, poivre, pain de campagne"></div>
+      <div class="quick">${AJOUTS.map(x => `<button type="button" data-add="dAjo">${esc(x)}</button>`).join('')}</div>
+      <p class="hint" id="dProf">Profil : ${esc(profLabel(profKey(deg)))}</p>
+      <div class="actions"><button class="btn ghost small" type="button" data-dupdeg title="Nouvelle dégustation avec les mêmes liquides et ajouts">⧉ Nouvelle dégustation pareille</button><button class="btn danger small" type="button" data-deldeg>Supprimer</button></div>
+    </div>` : `
+    <div class="card" style="margin-top:12px">
+      <p class="who">Fiche de ${esc(deg.nom || deg.who)} · ${esc(fmtDate(deg.date))}</p>
+      ${deg.liquides ? `<div class="crit"><span>Liquides</span><b>${esc(deg.liquides)}</b></div>` : ''}
+      ${deg.ajouts ? `<div class="crit"><span>Ajouts</span><b>${esc(deg.ajouts)}</b></div>` : ''}
+      <div class="crit"><span>Profil</span><b>${esc(profLabel(profKey(deg)))}</b></div>
+      ${avisReadHtml(deg)}
+      <div class="actions"><button class="btn ghost small" type="button" data-dupdeg>⧉ Faire la même (copier dans ma fiche)</button></div>
+    </div>`) : ''}
+
     <h3>Note (moyenne de tout le monde)</h3>
     <div class="card">
       <div class="avg"><span class="big">${fmt1(s)}</span>${starsHtml(s)}<span class="hint">${nAvis} dégustation${nAvis > 1 ? 's' : ''} notée${nAvis > 1 ? 's' : ''}</span></div>
@@ -941,34 +969,6 @@ function openDetail(id, degSel){
     <h3>Infos</h3>
     <div class="info">${info.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}
       ${f.notes ? `<div class="wide"><small>Notes</small><div class="quote">${esc(f.notes)}</div></div>` : ''}</div>
-
-    <h3>Dégustations (une fiche par personne)</h3>
-    <div class="card">
-      ${degs.length ? degs.slice().reverse().map(t => `<button class="degrow ${t.key === dk ? 'on' : ''}" type="button" data-deg="${esc(t.key)}"><span><b>${esc(shortDate(t.date))} · ${esc(t.nom || t.who)}</b><br><small class="hint">${esc(profLabel(profKey(t)))}</small></span><span class="score">${fmt1(avisScore(t))}</span></button>`).join('') : '<p class="hint" style="margin:0">Aucune dégustation pour l’instant.</p>'}
-      <div class="actions"><button class="btn" type="button" data-newdeg>＋ Ma dégustation</button></div>
-    </div>
-    ${deg ? (isMine ? `
-    <div class="card" id="myAvis" style="margin-top:12px">
-      <p class="who">Ma fiche (${esc(cfg.name)})</p>
-      <div class="field"><label for="dDate">Date de la dégustation</label><input id="dDate" type="date" value="${esc(deg.date||'')}"></div>
-      <div class="field"><label for="dLiq">Liquides ajoutés</label><input id="dLiq" value="${esc(deg.liquides||'')}" placeholder="ex. vin blanc 3 dl, kirsch 2 cl"></div>
-      <div class="quick">${LIQUIDES.map(x => `<button type="button" data-add="dLiq">${esc(x)}</button>`).join('')}<label class="quickphoto filebtn">📷 Photo du liquide<input type="file" accept="image/*" id="dLiqPh" hidden></label></div>
-      <div class="field"><label for="dAjo">Aliments ajoutés</label><input id="dAjo" value="${esc(deg.ajouts||'')}" placeholder="ex. ail, poivre, pain de campagne"></div>
-      <div class="quick">${AJOUTS.map(x => `<button type="button" data-add="dAjo">${esc(x)}</button>`).join('')}</div>
-      <p class="hint" id="dProf">Profil : ${esc(profLabel(profKey(deg)))}</p>
-      ${CRIT.map(c => `<div class="crit"><span>${c.l}</span>${rateHtml(deg[c.k] || 0, `data-crit="${c.k}"`)}</div>`).join('')}
-      <div class="crit"><span>On la rachète&nbsp;?</span><div class="yn">${[['oui', true, '👍 Oui'], ['non', false, '👎 Non']].map(([k, v, l]) => `<button type="button" data-rachat="${k}" class="${deg.rachat === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      <div class="field"><label for="dCom">Mon commentaire</label><textarea id="dCom" rows="3" placeholder="Texture, goût, avec quoi on l’a mangée…">${esc(deg.commentaire || '')}</textarea></div>
-      <div class="actions"><button class="btn ghost small" type="button" data-dupdeg title="Nouvelle dégustation avec les mêmes liquides et ajouts">⧉ Nouvelle dégustation pareille</button><button class="btn danger small" type="button" data-deldeg>Supprimer</button></div>
-    </div>` : `
-    <div class="card" style="margin-top:12px">
-      <p class="who">Fiche de ${esc(deg.nom || deg.who)} · ${esc(fmtDate(deg.date))}</p>
-      ${deg.liquides ? `<div class="crit"><span>Liquides</span><b>${esc(deg.liquides)}</b></div>` : ''}
-      ${deg.ajouts ? `<div class="crit"><span>Ajouts</span><b>${esc(deg.ajouts)}</b></div>` : ''}
-      <div class="crit"><span>Profil</span><b>${esc(profLabel(profKey(deg)))}</b></div>
-      ${avisReadHtml(deg)}
-      <div class="actions"><button class="btn ghost small" type="button" data-dupdeg>⧉ Faire la même (copier dans ma fiche)</button></div>
-    </div>`) : ''}
 
     <h3>Prix</h3>
     <div class="card">
@@ -1114,7 +1114,14 @@ function openEdit(id){
       </div>
       ${isNew ? `<p class="calc" id="eCalc"></p><div class="field"><label for="eDate">Dégustée le</label><input id="eDate" type="date" value="${today()}"></div>
         <div class="field"><label for="eLiq">Liquides ajoutés</label><input id="eLiq" placeholder="ex. vin blanc 3 dl, kirsch 2 cl"></div>
-        <div class="field"><label for="eAjo">Aliments ajoutés</label><input id="eAjo" placeholder="ex. ail, poivre, pain de campagne"></div>` : `<p class="hint">Les prix et les dates de dégustation se gèrent dans la fiche, pour garder l’historique.</p>`}
+        <div class="field"><label for="eAjo">Aliments ajoutés</label><input id="eAjo" placeholder="ex. ail, poivre, pain de campagne"></div>
+        <h3>⭐ Ma note (${esc(cfg.name)})</h3>
+        <div class="card" id="eRate">
+          ${CRIT.map(c => `<div class="crit"><span>${c.l}</span>${rateHtml(0, `data-ecrit="${c.k}"`)}</div>`).join('')}
+          <div class="crit"><span>On la rachète&nbsp;?</span><div class="yn">${[['oui', '👍 Oui'], ['non', '👎 Non']].map(([k, l]) => `<button type="button" data-erachat="${k}">${l}</button>`).join('')}</div></div>
+          <div class="field"><label for="eCom">Mon commentaire</label><textarea id="eCom" rows="2" placeholder="Texture, goût, avec quoi on l’a mangée…"></textarea></div>
+          <p class="hint" style="margin:8px 0 0">Tu peux aussi noter plus tard, dans la fiche.</p>
+        </div>` : `<p class="hint">Les prix et les dates de dégustation se gèrent dans la fiche, pour garder l’historique.</p>`}
       <div class="field"><label for="eNotes">Remarques sur le produit (conservation, mode d’emploi…)</label><textarea id="eNotes" rows="2" placeholder="Les liquides et aliments ajoutés se notent dans chaque dégustation.">${esc(f.notes||'')}</textarea></div>
       <div class="field"><label>Photos</label></div><div class="photos" id="ePh">${photos.map(ph => `<div class="ph" data-photo="${esc(ph)}"><button class="del" type="button" data-delph="${esc(ph)}" aria-label="Retirer la photo">✕</button></div>`).join('')}<label class="ph add filebtn">📷<span>Ajouter des photos</span><input type="file" accept="image/*" multiple id="ePhotos" hidden></label></div>
       <div class="actions"><button class="btn" type="submit">${isNew ? 'Créer la fiche' : 'Enregistrer'}</button></div>
@@ -1122,13 +1129,17 @@ function openEdit(id){
   hydratePhotos($('#sheet'));
   const calc = () => { if (!isNew) return; const p = num($('#ePrix').value), g = num($('#ePoids').value), n = num($('#ePort').value); $('#eCalc').textContent = p && g ? `= ${chf(p/g*100)} aux 100 g · ${chf(p/g*1000)} le kilo${n ? ` · ${chf(p/n)} par personne` : ''}` : ''; };
   calc();
-  const removed = new Set();
+  const removed = new Set(), rating = {};
   const sh = $('#sheet');
   sh.oninput = e => { if (['ePrix','ePoids','ePort'].includes(e.target.id)) calc(); };
   sh.onclick = e => {
     if (e.target.closest('[data-close]')) return isNew ? closeSheet() : openDetail(id);
     const d = e.target.closest('[data-delph]');
-    if (d) { e.preventDefault(); removed.add(d.dataset.delph); d.parentElement.remove(); }
+    if (d) { e.preventDefault(); removed.add(d.dataset.delph); d.parentElement.remove(); return; }
+    const r = e.target.closest('[data-ecrit] button');
+    if (r) { const k = r.parentElement.dataset.ecrit, v = +r.dataset.v; rating[k] = rating[k] === v ? null : v; r.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', rating[k] >= +b.dataset.v)); return; }
+    const y = e.target.closest('[data-erachat]');
+    if (y) { const v = y.dataset.erachat === 'oui'; rating.rachat = rating.rachat === v ? null : v; y.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', rating.rachat === (b.dataset.erachat === 'oui'))); }
   };
   const addPreview = path => { const el = document.createElement('div'); el.className = 'ph'; el.dataset.photo = path; $('#ePh').insertBefore(el, $('#ePh').lastElementChild); hydratePhotos($('#ePh')); };
   sh.onchange = async e => {
@@ -1168,13 +1179,16 @@ function openEdit(id){
       cur.magasin = mag;
       if (num(prix)) cur.achats['a' + uid()] = {date, prix, poids: cur.poids, magasin: mag, at: now, by: cfg.name};
       deg = 'd' + uid(); cur.degustations[deg] = {who: me(), nom: cfg.name, date, liquides: $('#eLiq').value.trim(), ajouts: $('#eAjo').value.trim(), at: now};
+      Object.entries(rating).forEach(([k, v]) => { if (v != null) cur.degustations[deg][k] = v; });
+      const com = $('#eCom').value.trim(); if (com) cur.degustations[deg].commentaire = com;
     }
     cur.photos = cur.photos || {};
     newPhotos.forEach((p, i) => cur.photos[p] = {at: now + i, by: cfg.name});
     removed.forEach(p => { cur.photos[p] = {...(cur.photos[p]||{}), del: true, at: now}; });
     D().fondues[fid] = cur; dataFile.changed();
-    toast(isNew ? 'Fiche créée : donne ta note !' : 'Fiche enregistrée');
+    toast(isNew ? (Object.values(rating).some(v => v != null) ? 'Fiche créée avec ta note' : 'Fiche créée : donne ta note juste en dessous') : 'Fiche enregistrée');
     openDetail(fid, deg);
+    if (isNew) { const m = $('#myAvis'); if (m) $('#sheet').scrollTop = Math.max(0, m.offsetTop - 90); }
   };
 }
 
