@@ -260,7 +260,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
 const chf = n => n == null ? '—' : 'CHF ' + n.toFixed(2);
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 /* ---------- Configuration GitHub ---------- */
 const GH = { owner:'simonlionelsamuel-gif', repo:'app-fondue-data', branch:'main' };
@@ -836,8 +836,10 @@ Règles :
 - remarques : en une phrase courte, le mode de préparation ou les conseils utiles imprimés (ex. « Chauffer 10 min en remuant, ne pas faire bouillir »), sinon null.
 - magasin : seulement s'il est écrit clairement (ticket, étiquette du magasin), sinon null.
 - liquides / ajouts : seulement ce qui est écrit sur l'emballage du produit (ex. « vin blanc, kirsch »), sinon null.
-- liquide : si la photo montre une boisson, sa catégorie (ex. « vin blanc ») et son nom précis lisible sur l'étiquette
-  (appellation, cépage, domaine, millésime, ex. « Fendant du Valais, Domaine du Mont 2024 »), sinon null.
+- liquide : si la photo montre une boisson (vin, bière, cidre, kirsch ou autre eau-de-vie, jus, bouillon…), sa catégorie courte en minuscules
+  (ex. « vin blanc », « bière », « kirsch », « cidre ») et son nom précis lisible sur l'étiquette :
+  vin = appellation, cépage, domaine, millésime (ex. « Fendant du Valais, Domaine du Mont 2024 ») ; bière = marque et style (ex. « Feldschlösschen Original, blonde ») ;
+  eau-de-vie = marque et origine (ex. « Kirsch de Zoug, Etter ») ; sinon null.
 - N'invente rien : mets null pour ce qui n'est pas lisible.`;
 function toCanvas(bmp, max=1600){ const s = Math.min(1, max / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width*s); c.height = Math.round(bmp.height*s); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); return c; }
 async function aiReadLabel(bmp){
@@ -916,7 +918,7 @@ async function analyzePhoto(file){
     if (!isLiq) Object.entries(ai).forEach(([k, v]) => { if (!['sorte', 'liquide'].includes(k) && v != null && v !== '' && fields[k] == null) fields[k] = v; });
   }
   let msg;
-  if (liquide) msg = '🍷 Liquide reconnu : ' + liquideText(liquide) + '.';
+  if (liquide) msg = (/bi[eè]re/i.test(liquide.categorie) ? '🍺' : /vin/i.test(liquide.categorie) ? '🍷' : '🥃') + ' Liquide reconnu : ' + liquideText(liquide) + '.';
   else if (Object.keys(fields).length) msg = '✅ Rempli d’après : ' + sources.join(' + ') + '. Vérifie et corrige si besoin.';
   else if (!aiKey()) msg = code ? 'Code-barres lu, mais produit inconnu d’Open Food Facts. Pour lire les photos, ajoute une clé Gemini gratuite dans ⚙ Réglages.' : 'Photo ajoutée. Pour qu’elle soit lue, ajoute une clé Gemini gratuite dans ⚙ Réglages.';
   else msg = ai && ai._err ? 'Gemini n’a pas pu lire la photo : ' + ai._err.message + '.' : 'Rien de lisible à remplir sur cette photo.';
@@ -1165,7 +1167,8 @@ function openEdit(id){
         <div class="field"><label for="ePort">Portions</label><input id="ePort" inputmode="numeric" value="${esc(f.portions||'')}" placeholder="4"></div>
       </div>
       ${isNew ? `<p class="calc" id="eCalc"></p><div class="field"><label for="eDate">Dégustée le</label><input id="eDate" type="date" value="${today()}"></div>
-        <div class="field"><label for="eLiq">Liquides ajoutés</label><input id="eLiq" placeholder="ex. vin blanc 3 dl, kirsch 2 cl"></div>
+        <div class="field"><label for="eLiq">Liquides ajoutés</label><input id="eLiq" placeholder="ex. vin blanc 3 dl, kirsch 2 cl">
+          <div class="quick"><label class="quickphoto filebtn">📸 Photo du liquide (vin, bière, kirsch…)<input type="file" accept="image/*" capture="environment" id="eLiqPh" hidden></label></div></div>
         <div class="field"><label for="eAjo">Aliments ajoutés</label><input id="eAjo" placeholder="ex. ail, poivre, pain de campagne"></div>
         <h3>⭐ Ma note (${esc(cfg.name)})</h3>
         <div class="card" id="eRate">
@@ -1201,7 +1204,8 @@ function openEdit(id){
   };
   let busy = 0;
   sh.onchange = async e => {
-    if (!['eCam', 'eScan', 'ePhotos'].includes(e.target.id)) return;
+    if (!['eCam', 'eScan', 'ePhotos', 'eLiqPh'].includes(e.target.id)) return;
+    const forceLiq = e.target.id === 'eLiqPh';
     // chaque photo ajoutée est analysée : emballage → infos de la fiche, bouteille → liquides
     const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
     busy += files.length;
@@ -1213,6 +1217,7 @@ function openEdit(id){
       try {
         const {fields, liquide, msg, err} = await analyzePhoto(file);
         if (err) errs.add(err);
+        if (forceLiq && !liquide) { msgs.push('Aucune boisson reconnue sur cette photo : écris le liquide à la main.'); return; }
         if (liquide) { const el = $('#eLiq'); if (el) { el.value = appendItem(el.value, liquideText(liquide)); el.classList.add('aifill'); filled.add('liquides'); } msgs.push(msg); return; }
         fillEl('eNom', fields.nom, filled); fillEl('eMarque', fields.marque, filled); fillEl('ePoids', num(fields.poids_g), filled); fillEl('ePort', parseInt(fields.portions) || null, filled);
         fillEl('ePrix', num(fields.prix_chf), filled); fillEl('eMag', fields.magasin, filled); fillEl('eLiq', fields.liquides, filled); fillEl('eAjo', fields.ajouts, filled);
