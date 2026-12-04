@@ -91,6 +91,10 @@ html.edge .fab{bottom:calc(var(--bottom-inset) + 14px)}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .actions .btn{flex:1}
 .filebtn{position:relative;cursor:pointer}
+.tag{display:inline-block;font-size:11px;font-weight:800;color:var(--muted);border:1px solid currentColor;border-radius:999px;padding:0 6px;margin-left:4px;white-space:nowrap;vertical-align:middle;width:max-content;max-width:max-content}
+.crit.info{opacity:.85;border-top:1px dashed var(--line, #e5d9cc)}
+.card.join{background:var(--accent-soft);border:1.5px solid var(--accent);margin-bottom:12px}
+.pill.todo{background:var(--accent-soft);color:var(--accent)}
 .scanbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .scanbar .btn{width:100%;padding-left:8px;padding-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scanmsg{border-radius:12px;padding:8px 10px;background:var(--accent-soft)}
@@ -260,7 +264,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
 const chf = n => n == null ? '—' : 'CHF ' + n.toFixed(2);
 
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.6.0';
 const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 /* ---------- Configuration GitHub ---------- */
 const GH = { owner:'simonlionelsamuel-gif', repo:'app-fondue-data', branch:'main' };
@@ -273,9 +277,11 @@ const KEY_CFG = 'fd-config', KEY_SORT = 'fd-sort';
 const CRIT = [
   {k:'gout', l:'Goût'},
   {k:'onctuosite', l:'Onctuosité'},
-  {k:'preparation', l:'Facilité de préparation'},
   {k:'tenue', l:'Tenue (ne tranche pas, ne fait pas de boule)'},
+  // info à part : une fondue difficile à préparer n'est pas moins bonne, donc ce critère ne compte pas dans la note
+  {k:'preparation', l:'Facilité de préparation', info:true},
 ];
+const critL = c => c.info ? `${c.l} <small class="tag">info, hors note</small>` : c.l;
 const TYPES = ['Moitié-moitié', 'Gruyère', 'Vacherin', 'Aux herbes / spéciale', 'Autre'];
 const LIQUIDES = ['Vin blanc', 'Kirsch', 'Bière', 'Cidre', 'Jus de citron', 'Eau', 'Bouillon'];
 const AJOUTS = ['Ail', 'Poivre', 'Muscade', 'Pain', 'Pommes de terre', 'Champignons', 'Tomates', 'Truffe'];
@@ -551,7 +557,7 @@ const per100Of = (a, f) => { const p = num(a && a.prix), g = num(a && a.poids) |
 const per100 = f => per100Of(lastAchat(f), f);
 const degusOf = f => live(f.degustations).sort(byDate);   // une dégustation = la fiche d'une personne
 const allAvis = f => degusOf(f);
-function avisScore(a){ const v = CRIT.map(c => a[c.k]).filter(x => x >= 1); return v.length ? v.reduce((s,x)=>s+x,0) / v.length : null; }
+function avisScore(a){ const v = CRIT.filter(c => !c.info).map(c => a[c.k]).filter(x => x >= 1); return v.length ? v.reduce((s,x)=>s+x,0) / v.length : null; }
 const mean = v => { v = v.filter(x => x != null); return v.length ? v.reduce((s,x)=>s+x,0) / v.length : null; };
 const ALL = () => true;
 const critAvg = (f, k, flt=ALL) => mean(degusOf(f).filter(flt).map(a => a[k] >= 1 ? a[k] : null));
@@ -608,6 +614,7 @@ function render(){
         <h3>${esc(f.nom || 'Sans nom')}</h3>
         <div class="sub">${esc([f.marque, shopOf(f)].filter(Boolean).join(' · ') || f.type || '')}</div>
         <div class="meta">${starsHtml(s)}${s != null ? `<span class="score">${fmt1(s)}</span>` : ''}${n > 1 ? `<span class="hint">${n} dégustations</span>` : ''}</div>
+        ${n && !degusOf(f).some(t => t.who === me() && avisScore(t) != null) ? `<div class="meta"><span class="pill todo">🙋 ton avis manque</span></div>` : ''}
         <div class="meta">${p ? `<span class="pill">${chf(p)} /100 g</span>` : ''}${rb.length && rb.every(x => x) ? `<span class="pill ok">👍 à racheter</span>` : rb.length && rb.every(x => !x) ? `<span class="pill red">👎 à éviter</span>` : ''}</div>
       </div></button>`;
   }).join('');
@@ -949,7 +956,7 @@ function fillFondue(f, fields){
 /* ---------- Fiche d'une fondue ---------- */
 function rateHtml(val, attrs){ return `<div class="rate" ${attrs}>${[1,2,3,4,5].map(n => `<button type="button" data-v="${n}" class="${val >= n ? 'on' : ''}" aria-label="${n} sur 5">★</button>`).join('')}</div>`; }
 function avisReadHtml(a){
-  return `${CRIT.map(c => `<div class="crit"><span>${c.l}</span><span>${starsHtml(a[c.k] >= 1 ? a[c.k] : null)}</span></div>`).join('')}
+  return `${CRIT.map(c => `<div class="crit${c.info ? ' info' : ''}"><span>${critL(c)}</span><span>${starsHtml(a[c.k] >= 1 ? a[c.k] : null)}</span></div>`).join('')}
     ${a.rachat != null ? `<div class="crit"><span>On la rachète&nbsp;?</span><b>${a.rachat ? '👍 Oui' : '👎 Non'}</b></div>` : ''}
     ${a.commentaire ? `<p class="quote">« ${esc(a.commentaire)} »</p>` : ''}`;
 }
@@ -982,15 +989,18 @@ function openDetail(id, degSel){
     <div class="photos">${phs.map(ph => `<button class="ph" type="button" data-photo="${esc(ph)}" data-view="${esc(ph)}">Photo en cours d’envoi…</button>`).join('')}
       <label class="ph add filebtn">📸<span>Prendre une photo</span><input type="file" accept="image/*" capture="environment" id="dPhotos" hidden></label><label class="ph add filebtn">🖼<span>Galerie</span><input type="file" accept="image/*" multiple id="dGal" hidden></label></div>
     <h3>⭐ Dégustations et notes (une fiche par personne)</h3>
+    ${degs.length && !degs.some(t => t.who === me()) ? `<div class="card join">
+      <p style="margin:0 0 8px"><b>🙋 ${esc(cfg.name)}, tu as goûté cette fondue&nbsp;?</b><br><span class="hint">Ajoute ton propre avis : il compte dans la moyenne, à côté de celui de ${esc([...new Set(degs.map(t => t.nom || t.who))].join(', '))}.</span></p>
+      <button class="btn" type="button" data-joindeg style="width:100%">⭐ Donner mon avis</button></div>` : ''}
     <div class="card">
       ${degs.length ? degs.slice().reverse().map(t => `<button class="degrow ${t.key === dk ? 'on' : ''}" type="button" data-deg="${esc(t.key)}"><span><b>${esc(shortDate(t.date))} · ${esc(t.nom || t.who)}</b><br><small class="hint">${esc(profLabel(profKey(t)))}</small></span><span class="score">${fmt1(avisScore(t))}</span></button>`).join('') : '<p class="hint" style="margin:0">Aucune dégustation pour l’instant.</p>'}
-      <div class="actions"><button class="btn" type="button" data-newdeg>${degs.some(t => t.who === me()) ? '＋ Nouvelle dégustation' : '⭐ Noter cette fondue'}</button></div>
+      ${degs.some(t => t.who === me()) || !degs.length ? `<div class="actions"><button class="btn" type="button" data-newdeg>${degs.length ? '＋ Nouvelle dégustation' : '⭐ Noter cette fondue'}</button></div>` : `<div class="actions"><button class="btn ghost small" type="button" data-newdeg>＋ Mon avis sur une autre dégustation</button></div>`}
     </div>
     ${deg ? (isMine ? `
     <div class="card" id="myAvis" style="margin-top:12px">
       <p class="who">Ma fiche (${esc(cfg.name)})</p>
       <div class="field"><label for="dDate">Date de la dégustation</label><input id="dDate" type="date" value="${esc(deg.date||'')}"></div>
-      ${CRIT.map(c => `<div class="crit"><span>${c.l}</span>${rateHtml(deg[c.k] || 0, `data-crit="${c.k}"`)}</div>`).join('')}
+      ${CRIT.map(c => `<div class="crit${c.info ? ' info' : ''}"><span>${critL(c)}</span>${rateHtml(deg[c.k] || 0, `data-crit="${c.k}"`)}</div>`).join('')}
       <div class="crit"><span>On la rachète&nbsp;?</span><div class="yn">${[['oui', true, '👍 Oui'], ['non', false, '👎 Non']].map(([k, v, l]) => `<button type="button" data-rachat="${k}" class="${deg.rachat === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="field"><label for="dCom">Mon commentaire</label><textarea id="dCom" rows="3" placeholder="Texture, goût, avec quoi on l’a mangée…">${esc(deg.commentaire || '')}</textarea></div>
       <div class="field"><label for="dLiq">Liquides ajoutés</label><input id="dLiq" value="${esc(deg.liquides||'')}" placeholder="ex. vin blanc 3 dl, kirsch 2 cl"></div>
@@ -1012,7 +1022,7 @@ function openDetail(id, degSel){
     <h3>Note (moyenne de tout le monde)</h3>
     <div class="card">
       <div class="avg"><span class="big">${fmt1(s)}</span>${starsHtml(s)}<span class="hint">${nAvis} dégustation${nAvis > 1 ? 's' : ''} notée${nAvis > 1 ? 's' : ''}</span></div>
-      ${CRIT.map(c => `<div class="crit"><span>${c.l}</span><span>${starsHtml(critAvg(f, c.k))}</span></div>`).join('')}
+      ${CRIT.map(c => `<div class="crit${c.info ? ' info' : ''}"><span>${critL(c)}</span><span>${starsHtml(critAvg(f, c.k))}</span></div>`).join('')}
     </div>
     ${groups.size ? `<h3>Par profil d’ingrédients</h3>
     <div class="card">${[...groups.entries()].sort((a,b) => mean(b[1].v) - mean(a[1].v)).map(([k, g]) => `<div class="crit"><span>${esc(profLabel(k))}<br><small class="hint">${g.v.length} dégustation${g.v.length > 1 ? 's' : ''} · ${esc([...g.who].join(', '))}</small></span><span class="avg"><b class="score">${fmt1(mean(g.v))}</b></span></div>`).join('')}
@@ -1052,6 +1062,12 @@ function openDetail(id, degSel){
     const y = e.target.closest('[data-rachat]');
     if (y) { const v = y.dataset.rachat === 'oui'; saveDeg({rachat: cur().rachat === v ? null : v}); return redraw(); }
     const dg = e.target.closest('[data-deg]'); if (dg) return openDetail(id, dg.dataset.deg);
+    if (e.target.closest('[data-joindeg]')) {
+      // j'ai participé à la dernière dégustation : même date, mêmes liquides et ajouts, mes propres notes
+      const c = D().fondues[id], last = degusOf(c).pop(); const k = myTasting(c, last); if (last && last.date) c.degustations[k].date = last.date;
+      dataFile.changed(); toast('Ta fiche est prête (même date, mêmes ingrédients) : donne tes notes !'); openDetail(id, k);
+      const m = $('#myAvis'); if (m) $('#sheet').scrollTop = Math.max(0, m.offsetTop - 90); return;
+    }
     if (e.target.closest('[data-newdeg]')) { const k = myTasting(D().fondues[id]); dataFile.changed(); toast('Nouvelle fiche de dégustation : donne ta note !'); return openDetail(id, k); }
     const qa = e.target.closest('[data-add]');
     if (qa) { const inp = $('#' + qa.dataset.add); const parts = inp.value.split(',').map(x => x.trim()).filter(Boolean); if (!parts.some(x => keyOf(x).startsWith(keyOf(qa.textContent)))) parts.push(qa.textContent.toLowerCase()); inp.value = parts.join(', '); saveDeg({[inp.id === 'dLiq' ? 'liquides' : 'ajouts']: inp.value}); showProf(); return; }
@@ -1172,7 +1188,7 @@ function openEdit(id){
         <div class="field"><label for="eAjo">Aliments ajoutés</label><input id="eAjo" placeholder="ex. ail, poivre, pain de campagne"></div>
         <h3>⭐ Ma note (${esc(cfg.name)})</h3>
         <div class="card" id="eRate">
-          ${CRIT.map(c => `<div class="crit"><span>${c.l}</span>${rateHtml(0, `data-ecrit="${c.k}"`)}</div>`).join('')}
+          ${CRIT.map(c => `<div class="crit${c.info ? ' info' : ''}"><span>${critL(c)}</span>${rateHtml(0, `data-ecrit="${c.k}"`)}</div>`).join('')}
           <div class="crit"><span>On la rachète&nbsp;?</span><div class="yn">${[['oui', '👍 Oui'], ['non', '👎 Non']].map(([k, l]) => `<button type="button" data-erachat="${k}">${l}</button>`).join('')}</div></div>
           <div class="field"><label for="eCom">Mon commentaire</label><textarea id="eCom" rows="2" placeholder="Texture, goût, avec quoi on l’a mangée…"></textarea></div>
           <p class="hint" style="margin:8px 0 0">Tu peux aussi noter plus tard, dans la fiche.</p>
