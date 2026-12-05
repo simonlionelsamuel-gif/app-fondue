@@ -128,6 +128,8 @@ html.edge .scrim{top:var(--top-inset);bottom:var(--bottom-inset)}
 .ph.has{font-size:0}
 .ph.add{width:130px;background:var(--accent-soft);color:var(--accent);font-size:14px;font-weight:900;flex-direction:column;gap:4px;text-align:center;line-height:1.2;padding:10px;cursor:pointer}
 .ph.add span{display:block;max-width:100%;overflow-wrap:anywhere}
+.covertag,.setcover{position:absolute;left:6px;bottom:6px;border:0;border-radius:10px;background:rgba(0,0,0,.6);color:#fff;font:inherit;font-size:12px;font-weight:800;padding:4px 8px;line-height:1.2}
+.covertag{background:rgba(184,58,36,.9)}
 .ph .del{position:absolute;top:6px;right:6px;border:0;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;width:30px;height:30px;font-size:15px}
 .ph.has .del{font-size:15px}
 .info{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -264,7 +266,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
 const chf = n => n == null ? '—' : 'CHF ' + n.toFixed(2);
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 /* ---------- Configuration GitHub ---------- */
 const GH = { owner:'simonlionelsamuel-gif', repo:'app-fondue-data', branch:'main' };
@@ -353,7 +355,8 @@ function mergeFondue(a, b){
   a = migrate(a); b = migrate(b);
   if (!a) return b; if (!b) return a;
   const base = (b.updatedAt||0) >= (a.updatedAt||0) ? b : a;
-  return {...base, degustations: mergeMaps(a.degustations, b.degustations, x => x.at), achats: mergeMaps(a.achats, b.achats, x => x.at), photos: mergeMaps(a.photos, b.photos, x => x.at)};
+  const cover = ((b.cover||{}).at||0) >= ((a.cover||{}).at||0) ? b.cover : a.cover;
+  return {...base, ...(cover ? {cover} : {}), degustations: mergeMaps(a.degustations, b.degustations, x => x.at), achats: mergeMaps(a.achats, b.achats, x => x.at), photos: mergeMaps(a.photos, b.photos, x => x.at)};
 }
 function mergeDoc(l, r={}){
   const fondues = {};
@@ -550,7 +553,9 @@ function hydratePhotos(root){
 const alive = () => Object.values(D().fondues||{}).filter(f => !f.deleted);
 const live = m => Object.entries(m||{}).filter(([,x]) => x && !x.del).map(([k, x]) => ({...x, key: k}));
 const byDate = (a, b) => (a.date||'').localeCompare(b.date||'') || (a.at||0) - (b.at||0);
-const photosOf = f => Object.entries(f.photos||{}).filter(([,p]) => !p.del).sort((a,b) => (a[1].at||0)-(b[1].at||0)).map(([k]) => k);
+// la photo principale (choisie par ⭐) passe en premier : c'est elle qui s'affiche dans la liste et en tête de fiche
+const coverOf = f => { const c = f.cover && f.cover.path; return c && f.photos && f.photos[c] && !f.photos[c].del ? c : null; };
+const photosOf = f => { const c = coverOf(f); return Object.entries(f.photos||{}).filter(([,p]) => !p.del).sort((a,b) => (b[0] === c) - (a[0] === c) || (a[1].at||0)-(b[1].at||0)).map(([k]) => k); };
 const achatsOf = f => live(f.achats).filter(a => num(a.prix)).sort(byDate);
 const lastAchat = f => { const l = achatsOf(f); return l[l.length-1] || null; };
 const per100Of = (a, f) => { const p = num(a && a.prix), g = num(a && a.poids) || num(f.poids); return p && g ? p / g * 100 : null; };
@@ -986,7 +991,7 @@ function openDetail(id, degSel){
   const evo = evolutionHtml(f);
   openSheet(`
     <div class="sheethead"><div><h2>${esc(f.nom || 'Sans nom')}</h2><div class="hint">${esc(f.marque || '')}</div></div><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
-    <div class="photos">${phs.map(ph => `<button class="ph" type="button" data-photo="${esc(ph)}" data-view="${esc(ph)}">Photo en cours d’envoi…</button>`).join('')}
+    <div class="photos">${phs.map((ph, i) => `<div class="ph" data-photo="${esc(ph)}" data-view="${esc(ph)}" role="button" tabindex="0">Photo en cours d’envoi…${phs.length > 1 ? (i === 0 ? `<span class="covertag">⭐ Photo principale</span>` : `<button class="setcover" type="button" data-cover="${esc(ph)}">☆ Mettre en principale</button>`) : ''}</div>`).join('')}
       <label class="ph add filebtn">📸<span>Prendre une photo</span><input type="file" accept="image/*" capture="environment" id="dPhotos" hidden></label><label class="ph add filebtn">🖼<span>Galerie</span><input type="file" accept="image/*" multiple id="dGal" hidden></label></div>
     <h3>⭐ Dégustations et notes (une fiche par personne)</h3>
     ${degs.length && !degs.some(t => t.who === me()) ? `<div class="card join">
@@ -1098,6 +1103,8 @@ function openDetail(id, degSel){
       const a = D().fondues[id].achats[da.dataset.delach]; a.del = true; a.at = Date.now(); dataFile.changed(); openDetail(id);
       return toast('Prix supprimé', () => { a.del = false; a.at = Date.now(); dataFile.changed(); openDetail(id); });
     }
+    const cv = e.target.closest('[data-cover]');
+    if (cv) { const c = D().fondues[id]; c.cover = {path: cv.dataset.cover, at: Date.now(), by: cfg.name}; c.updatedAt = Date.now(); dataFile.changed(); toast('⭐ Photo principale changée'); const top = sh.scrollTop; openDetail(id); $('#sheet').scrollTop = top; return; }
     const v = e.target.closest('[data-view]');
     if (v) { const u = await photoURL(v.dataset.view); if (u) openViewer(u); return; }
     if (e.target.closest('[data-edit]')) return openEdit(id);
