@@ -202,6 +202,33 @@ html.edge .setup{padding-top:calc(var(--top-inset) + 20px)}
 .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .filters .chips.light{margin-left:0;margin-right:0;padding:0;flex-wrap:wrap}
 .quickphoto{border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:900}
+.evbar{display:flex;gap:12px;align-items:center;width:100%;border:0;text-align:left;background:var(--surface);border-radius:18px;box-shadow:0 2px 10px rgba(80,50,20,.07);padding:12px 14px;margin:0 0 12px;border-left:6px solid var(--cheese)}
+.evbar.todo{border-left-color:var(--accent)}
+.evbar .evic{font-size:28px;flex:none}
+.evbar b{display:block;font-size:17px;font-weight:900}
+.evbar .hint{font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.evcard{display:grid;gap:4px;width:100%;border:0;text-align:left;background:var(--surface);border-radius:18px;box-shadow:0 2px 10px rgba(80,50,20,.07);padding:12px 14px}
+.evcard b{font-size:17px;font-weight:900}
+.evcard .sub{white-space:normal}
+.card.slot{margin-top:10px}
+.card.slot.fixed{box-shadow:0 0 0 2px var(--ok) inset}
+.slothead{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.slothead b::first-letter,.slot>b::first-letter,.fixedbox .big::first-letter{text-transform:uppercase}
+.yn.ans{margin:8px 0 6px;flex-wrap:wrap}
+.yn.ans button{flex:1 1 0;min-width:0;padding:8px 6px;white-space:nowrap}
+.who3{margin-top:4px;line-height:1.5}
+.fixedbox{background:#E8F6EE}
+.fixedbox .big{font-size:21px;font-weight:900;color:#1D6B3D;margin:2px 0 4px}
+.invrow{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.card>.invrow:first-child{border-top:0;padding-top:0}
+.invbtns{display:flex;gap:6px;flex:none}
+.slotrow,.guestrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 30px;gap:8px;align-items:center;margin-top:8px}
+.slotrow input,.guestrow input{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 8px;font-weight:600;width:100%;min-width:0}
+.linkbtn{border:0;background:none;padding:0;font:inherit;font-weight:900;color:var(--accent);text-align:left}
+.rdv h1{white-space:normal;line-height:1.15}
+.rdv .card.slot>b{font-size:17px;display:block}
+.slotrow .close.small,.guestrow .close.small{margin-left:0}
+@media (max-width:440px){ .iconbtn{width:36px;height:36px;font-size:17px} .iconbtn.status{width:24px;background:none} .topr{gap:5px} h1{font-size:clamp(20px,6.2vw,26px)} }
 @media (max-width:359px){ .iconbtn{width:36px;height:36px;font-size:17px} .topr{gap:6px} header{padding-left:12px;padding-right:12px} }
 </style>
 </head>
@@ -238,6 +265,7 @@ html.edge .setup{padding-top:calc(var(--top-inset) + 20px)}
         <div class="ttl"><h1>🫕 Nos fondues</h1><span class="vtag" data-ver></span></div>
         <div class="topr">
           <button class="iconbtn status" id="status" type="button"><i class="dot"></i></button>
+          <button class="iconbtn" id="openAgenda" type="button" aria-label="Prochaines fondues">📅</button>
           <button class="iconbtn" id="openStats" type="button" aria-label="Graphiques">📈</button>
           <button class="iconbtn" id="openSettings" type="button" aria-label="Réglages">⚙</button>
         </div>
@@ -247,12 +275,15 @@ html.edge .setup{padding-top:calc(var(--top-inset) + 20px)}
     </div>
   </header>
   <main class="wrap">
+    <div id="agendaBar"></div>
     <p class="count" id="count"></p>
     <div class="cards" id="list"></div>
     <p class="ver" id="ver"></p>
   </main>
   <button class="fab" id="addBtn" type="button">＋ Nouvelle fondue</button>
 </div>
+
+<section class="setup rdv" id="rdv" hidden></section>
 
 <div class="scrim" id="scrim" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastUndo" type="button" hidden>Annuler</button></div>
@@ -266,7 +297,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
 const chf = n => n == null ? '—' : 'CHF ' + n.toFixed(2);
 
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.7.0';
 const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 /* ---------- Configuration GitHub ---------- */
 const GH = { owner:'simonlionelsamuel-gif', repo:'app-fondue-data', branch:'main' };
@@ -376,7 +407,8 @@ function syncFile(path, empty, merge, onChange){
     if (d && d.doc) { f.doc = merge(d.doc, f.doc); if (!f.sha) f.sha = d.sha; f.dirty = f.dirty || !!d.dirty; }
     f.loaded = true;
   })());
-  f.pull = async () => {
+  f.pull = () => f.pullP || (f.pullP = f._pull().finally(() => { f.pullP = null; }));
+  f._pull = async () => {
     if (!cfg.token || f.pulling) return;
     f.pulling = true;
     try {
@@ -441,7 +473,8 @@ function syncFile(path, empty, merge, onChange){
 
 const dataFile = syncFile('data/fondues.json', () => ({version:3, fondues:{}, devices:{}}), mergeDoc, local => { render(); if (!local) refreshSheet(); });
 const D = () => dataFile.doc;
-const FILES = [dataFile];
+const agendaFile = syncFile('data/agenda.json', () => ({version:1, events:{}}), (l, r) => mergeAgenda(l, r), local => { render(); if (!local) refreshSheet(); });
+const FILES = [dataFile, agendaFile];
 
 const cmpVer = (a,b) => { const pa = String(a||'0').split('.').map(Number), pb = String(b||'0').split('.').map(Number); for (let i=0;i<3;i++){ if ((pa[i]||0) !== (pb[i]||0)) return (pa[i]||0) - (pb[i]||0); } return 0; };
 function noteDevice(){
@@ -472,7 +505,13 @@ function renderStatus(){
 }
 let pollTimer = null;
 function pullAll(){ FILES.forEach(f => f.pull()); flushPhotos(); }
-function startPolling(){ clearInterval(pollTimer); pollTimer = setInterval(() => { if (document.visibilityState === 'visible') pullAll(); }, POLL_MS); }
+// l'agenda change rarement : vérifié toutes les 9 s (toutes les 3 s quand il est ouvert)
+let pollTick = 0;
+function startPolling(){ clearInterval(pollTimer); pollTimer = setInterval(() => {
+  if (document.visibilityState !== 'visible') return;
+  pollTick++; dataFile.pull(); flushPhotos();
+  if (pollTick % 3 === 0 || (sheetView && ['agenda', 'event'].includes(sheetView.type))) agendaFile.pull();
+}, POLL_MS); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cfg.token) pullAll(); });
 window.addEventListener('online', () => { pullAll(); FILES.forEach(f => f.dirty && f.schedule(0)); });
 
@@ -605,7 +644,7 @@ function filtered(){
   return list.sort(by);
 }
 function render(){
-  renderStatus();
+  renderStatus(); renderAgendaBar();
   $('#sorts').innerHTML = SORTS.map(s => `<button class="chip" type="button" data-sort="${s.k}" aria-pressed="${state.sort === s.k}">${s.l}</button>`).join('');
   const list = filtered(), total = alive().length;
   $('#count').textContent = total ? (state.q ? `${list.length} sur ${total} fondue${total>1?'s':''}` : `${total} fondue${total>1?'s':''} testée${total>1?'s':''}`) : '';
@@ -788,9 +827,9 @@ function closeSheet(fromBack){
 }
 // quand l'autre téléphone modifie la fiche ouverte, on la met à jour (sauf pendant une saisie)
 function refreshSheet(){
-  if (!sheetOpen || !sheetView || !['detail', 'stats'].includes(sheetView.type)) return;
+  if (!sheetOpen || !sheetView || !['detail', 'stats', 'agenda', 'event'].includes(sheetView.type)) return;
   const a = document.activeElement; if (a && a.closest('#sheet') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
-  const top = $('#sheet').scrollTop; if (sheetView.type === 'stats') openStats(); else openDetail(sheetView.id, sheetView.deg); $('#sheet').scrollTop = top;
+  const top = $('#sheet').scrollTop; const v = sheetView; if (v.type === 'stats') openStats(); else if (v.type === 'agenda') openAgenda(); else if (v.type === 'event') openEvent(v.id); else openDetail(v.id, v.deg); $('#sheet').scrollTop = top;
 }
 let viewerOpen = false;
 function openViewer(url){
@@ -1321,6 +1360,388 @@ function openSettings(){
     }
     if (e.target.id === 'sOut') { closeSheet(); showSetup(true); }
   };
+}
+
+/* ---------- Agenda : programmer une fondue, proposer des dates, inviter (avec ou sans l’app) ---------- */
+// Données dans data/agenda.json (fichier à part : les anciennes versions de l’app ne le touchent pas).
+// Invités sans l’app : lien #rdv=… (page publique, sans compte) → réponse renvoyée par WhatsApp avec un lien #rep=…
+// que l’organisateur touche pour l’inscrire dans l’app.
+const RSP = { oui: {i:'✅', l:'Oui'}, peut: {i:'🤔', l:'Peut-être'}, non: {i:'❌', l:'Non'} };
+const A = () => agendaFile.doc;
+const evAll = () => Object.values(A().events || {}).filter(e => e && !e.deleted && e.id);
+const slotKey = s => (s.date || '') + ' ' + (s.heure || '19:00');
+const slotsOf = e => live(e.slots).filter(s => s.date).sort((a,b) => slotKey(a).localeCompare(slotKey(b)));
+const invitesOf = e => live(e.invites).sort((a,b) => (b.org?1:0) - (a.org?1:0) || keyOf(a.nom).localeCompare(keyOf(b.nom)));
+const fixedOf = e => { const k = e.fixe && e.fixe.sid; return k ? slotsOf(e).find(s => s.key === k) || null : null; };
+const ansOf = (e, pid, sid) => { const r = (e.reponses || {})[pid + '|' + sid]; return r && RSP[r.v] ? r.v : null; };
+// une fondue reste « à venir » jusqu’à 3 h après son début
+const nowKey = () => new Date(Date.now() - 3*36e5 - new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16).replace('T', ' ');
+const evKey = e => { const f = fixedOf(e); if (f) return slotKey(f); const n = nowKey(), s = slotsOf(e); return slotKey(s.find(x => slotKey(x) >= n) || s[s.length-1] || {}); };
+const evPast = e => { const f = fixedOf(e), s = slotsOf(e), n = nowKey(); return f ? slotKey(f) < n : !s.length || s.every(x => slotKey(x) < n); };
+const upcoming = () => evAll().filter(e => !evPast(e)).sort((a,b) => evKey(a).localeCompare(evKey(b)));
+const slotDate = s => new Date(s.date + 'T' + (s.heure || '19:00'));
+const hh = h => (h || '19:00').replace(':', 'h');
+const fmtSlot = (s, short) => { const d = slotDate(s); return (isNaN(d) ? s.date : d.toLocaleDateString('fr-CH', short ? {weekday:'short', day:'numeric', month:'short'} : {weekday:'long', day:'numeric', month:'long'})) + ' à ' + hh(s.heure); };
+const iAmIn = e => invitesOf(e).some(p => p.key === me());
+const needsMe = e => { if (!iAmIn(e) || evPast(e)) return false; const fx = fixedOf(e); return (fx ? [fx] : slotsOf(e)).some(s => !ansOf(e, me(), s.key)); };
+const evTitle = e => e.titre || 'Soirée fondue';
+const evFondue = e => { const f = e.fondue && D().fondues[e.fondue]; return f && !f.deleted ? f : null; };
+const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return new Date(d.getTime() - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+
+function mergeEvent(a, b){
+  if (!a) return b; if (!b) return a;
+  const base = (b.updatedAt||0) >= (a.updatedAt||0) ? b : a;
+  const fixe = ((b.fixe||{}).at||0) >= ((a.fixe||{}).at||0) ? b.fixe : a.fixe;
+  return {...base, ...(fixe ? {fixe} : {}), slots: mergeMaps(a.slots, b.slots, x => x.at), invites: mergeMaps(a.invites, b.invites, x => x.at), reponses: mergeMaps(a.reponses, b.reponses, x => x.at)};
+}
+function mergeAgenda(l, r={}){
+  const events = {...(l.events || {})};
+  for (const [k, v] of Object.entries(r.events || {})) events[k] = mergeEvent(events[k], v);
+  return {version:1, events};
+}
+function setAnswer(e, pid, sid, v){
+  e.reponses = e.reponses || {};
+  const k = pid + '|' + sid, cur = e.reponses[k];
+  e.reponses[k] = {v: cur && cur.v === v ? null : v, at: Date.now(), by: me()};
+  agendaFile.changed();
+}
+
+/* liens : invitation (#rdv=) et réponse (#rep=), lisibles sans accès au dépôt */
+const b64u = s => enc(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => dec(s.replace(/-/g, '+').replace(/_/g, '/'));
+function rdvPayload(e, inv){
+  const fx = fixedOf(e), f = evFondue(e);
+  return {v:1, i:e.id, t:evTitle(e), l:e.lieu||'', n:e.note||'', o:e.byNom||'', w:e.tel||'', f: f ? f.nom||'' : '',
+    s:(fx ? [fx] : slotsOf(e)).map(s => [s.key, s.date, s.heure||'19:00']), x: fx ? fx.key : '', p: inv ? inv.key : '', q: inv ? inv.nom : ''};
+}
+const rdvLink = (e, inv) => APP_URL + '#rdv=' + b64u(JSON.stringify(rdvPayload(e, inv)));
+function parseRdv(h){
+  const m = String(h || '').match(/#rdv=([A-Za-z0-9_-]+)/); if (!m) return null;
+  try { const p = JSON.parse(unb64u(m[1])); return p && p.i && Array.isArray(p.s) && p.s.length ? p : null; } catch(e){ return null; }
+}
+const replyLink = (p, nom, ans, com) => APP_URL + '#rep=' + b64u(JSON.stringify({i:p.i, p: p.p || slug(nom), n: nom, r: ans, c: com || ''}));
+function readReplies(text){
+  return [...String(text || '').matchAll(/(?:#rep=|NFR1:)([A-Za-z0-9_-]+)/g)].map(m => { try { return JSON.parse(unb64u(m[1])); } catch(e){ return null; } }).filter(r => r && r.i && r.n && r.r);
+}
+function applyReplies(text){
+  const rs = readReplies(text); let n = 0, last = null, unknown = 0;
+  for (const r of rs) {
+    const e = A().events[r.i]; if (!e || e.deleted) { unknown++; continue; }
+    const pid = r.p || slug(r.n), now = Date.now();
+    e.invites = e.invites || {}; e.reponses = e.reponses || {};
+    const cur = e.invites[pid];
+    if (!cur || cur.del) e.invites[pid] = {nom: r.n, at: now};
+    if (r.c && (e.invites[pid].com || '') !== r.c) e.invites[pid] = {...e.invites[pid], com: r.c, at: now};
+    for (const [sid, v] of Object.entries(r.r)) if (RSP[v] && e.slots && e.slots[sid]) e.reponses[pid + '|' + sid] = {v, at: now, by: me(), via: 'message'};
+    n++; last = e.id;
+  }
+  if (n) agendaFile.changed();
+  return {n, last, unknown};
+}
+
+/* agenda du téléphone : Google Agenda (le plus simple sur Android) ou fichier .ics (tous les agendas) */
+const EV_HOURS = 3;
+const utc = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const calOf = (e, s) => { const f = evFondue(e); return {id: e.id, t: evTitle(e), l: e.lieu || '', date: s.date, heure: s.heure, d: [e.note, f ? 'Fondue prévue : ' + f.nom : '', e.byNom ? 'Organisée par ' + e.byNom : ''].filter(Boolean).join('\n')}; };
+const calOfRdv = (p, s) => ({id: p.i, t: p.t || 'Soirée fondue', l: p.l || '', date: s[1], heure: s[2], d: [p.n, p.f ? 'Fondue prévue : ' + p.f : '', p.o ? 'Organisée par ' + p.o : ''].filter(Boolean).join('\n')});
+function gcalUrl(c){
+  const s = slotDate(c), en = new Date(s.getTime() + EV_HOURS*36e5);
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(c.t) + '&dates=' + utc(s) + '/' + utc(en) + '&details=' + encodeURIComponent(c.d || '') + '&location=' + encodeURIComponent(c.l || '');
+}
+function icsFile(c){
+  const s = slotDate(c), en = new Date(s.getTime() + EV_HOURS*36e5);
+  const x = v => String(v || '').replace(/\\/g, '\\\\').replace(/[,;]/g, m => '\\' + m).replace(/\r?\n/g, '\\n');
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Nos fondues//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    'UID:' + c.id + '@nos-fondues', 'DTSTAMP:' + utc(new Date()), 'DTSTART:' + utc(s), 'DTEND:' + utc(en),
+    'SUMMARY:' + x('🫕 ' + c.t), 'LOCATION:' + x(c.l), 'DESCRIPTION:' + x(c.d),
+    'BEGIN:VALARM', 'TRIGGER:-PT3H', 'ACTION:DISPLAY', 'DESCRIPTION:' + x(c.t), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
+  return new File([L.join('\r\n') + '\r\n'], (slug(c.t) || 'fondue') + '.ics', {type: 'text/calendar'});
+}
+async function saveIcs(c){
+  const f = icsFile(c);
+  try { if (navigator.canShare && navigator.canShare({files: [f]})) { await navigator.share({files: [f], title: c.t}); return; } } catch(e){ if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+
+/* WhatsApp : numéro suisse « 079… » → 4179… */
+const waNum = t => { let d = String(t || '').replace(/[^\d+]/g, ''); if (!d) return ''; if (d.startsWith('+')) d = d.slice(1); else if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '41' + d.slice(1); return d.replace(/\D/g, ''); };
+const waUrl = (text, tel) => 'https://wa.me/' + waNum(tel) + '?text=' + encodeURIComponent(text);
+function inviteText(e, inv){
+  const fx = fixedOf(e), f = evFondue(e), ss = fx ? [fx] : slotsOf(e);
+  const L = [`🫕 ${inv ? 'Salut ' + inv.nom + ' ! ' : ''}${e.byNom || cfg.name} t’invite : « ${evTitle(e)} »`];
+  if (e.lieu) L.push('📍 ' + e.lieu);
+  if (f) L.push('🧀 ' + f.nom);
+  if (e.note) L.push('📝 ' + e.note);
+  L.push(fx ? '📅 C’est fixé : ' + fmtSlot(fx) : ss.length > 1 ? '📅 Dates proposées :\n' + ss.map(s => '• ' + fmtSlot(s)).join('\n') : '📅 ' + (ss[0] ? fmtSlot(ss[0]) : ''));
+  L.push('', (fx ? '👉 Confirme ta venue et ajoute-la à ton agenda' : ss.length > 1 ? '👉 Dis-moi quelles dates te vont' : '👉 Dis-moi si tu viens') + ' (sans compte, 10 secondes) :', rdvLink(e, inv));
+  return L.join('\n');
+}
+async function shareText(text){
+  if (navigator.share) { try { await navigator.share({text}); return; } catch(e){ if (e && e.name === 'AbortError') return; } }
+  window.open(waUrl(text), '_blank');
+}
+
+/* bandeau en haut de la liste */
+function renderAgendaBar(){
+  const el = $('#agendaBar'); if (!el) return;
+  const up = upcoming(); if (!up.length) { el.innerHTML = ''; return; }
+  const e = up.find(needsMe) || up[0], fx = fixedOf(e), n = slotsOf(e).length, todo = needsMe(e);
+  el.innerHTML = `<button class="evbar ${todo ? 'todo' : ''}" type="button" data-ev="${esc(e.id)}"><span class="evic">📅</span><span style="min-width:0;flex:1">
+    <span class="hint">Prochaine fondue</span><b>${esc(evTitle(e))}</b>
+    <span class="sub">${fx ? esc(fmtSlot(fx)) : n > 1 ? n + ' dates proposées' : esc(fmtSlot(slotsOf(e)[0] || {}))}${e.lieu ? ' · ' + esc(e.lieu) : ''}</span>
+    ${todo ? `<span class="meta"><span class="pill todo">🙋 ${fx || n < 2 ? 'dis si tu viens' : 'choisis tes dates'}</span></span>` : ''}</span>${up.length > 1 ? `<span class="pill">+${up.length - 1}</span>` : ''}</button>`;
+}
+
+/* liste des fondues programmées */
+function evCard(e){
+  const fx = fixedOf(e), ss = slotsOf(e), inv = invitesOf(e);
+  const yes = fx ? inv.filter(p => ansOf(e, p.key, fx.key) === 'oui').length : null;
+  return `<button class="evcard" type="button" data-ev="${esc(e.id)}"><b>${esc(evTitle(e))}</b>
+    <span class="sub">${fx ? '📌 ' + esc(fmtSlot(fx)) : ss.length > 1 ? '🗳 ' + ss.length + ' dates proposées, dès ' + esc(fmtSlot(ss[0], true)) : '📅 ' + esc(fmtSlot(ss[0] || {}))}</span>
+    <span class="meta">${e.lieu ? `<span class="pill">📍 ${esc(e.lieu)}</span>` : ''}<span class="pill">👥 ${inv.length}${yes != null ? ' · ' + yes + ' oui' : ''}</span>${needsMe(e) ? '<span class="pill todo">🙋 à toi de répondre</span>' : ''}${fx ? '<span class="pill ok">date retenue</span>' : ''}</span></button>`;
+}
+const replyBoxHtml = open => `<details class="card" style="margin-top:14px" ${open ? 'open' : ''}><summary><b>📥 Enregistrer une réponse reçue par WhatsApp</b></summary>
+  <p class="hint">Normalement, il suffit de toucher le lien à la fin du message de l’invité. Si ça n’ouvre pas l’app, copie tout son message et colle-le ici.</p>
+  <div class="field"><textarea id="rpText" rows="3" placeholder="Colle ici le message reçu" autocapitalize="off" spellcheck="false"></textarea></div>
+  <div class="actions"><button class="btn ghost" type="button" id="rpPaste">📋 Coller</button><button class="btn" type="button" id="rpGo">Enregistrer</button></div></details>`;
+async function replyBoxClick(ev){
+  if (ev.target.id === 'rpPaste') { try { $('#rpText').value = await navigator.clipboard.readText(); } catch(e){ toast('Appuie longuement dans le champ, puis « Coller ».'); } return true; }
+  if (ev.target.id !== 'rpGo') return false;
+  const r = applyReplies($('#rpText').value);
+  if (!r.n) { toast(r.unknown ? 'Cette réponse concerne une fondue supprimée ou pas encore reçue.' : 'Je ne trouve pas de réponse dans ce message.'); return true; }
+  toast(r.n > 1 ? r.n + ' réponses enregistrées ✅' : 'Réponse enregistrée ✅'); openEvent(r.last); return true;
+}
+function openAgenda(){
+  const up = upcoming(), past = evAll().filter(evPast).sort((a,b) => evKey(b).localeCompare(evKey(a)));
+  openSheet(`<div class="sheethead"><h2>📅 Prochaines fondues</h2><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
+    <div class="actions"><button class="btn" type="button" id="agNew" style="width:100%">＋ Programmer une fondue</button></div>
+    <div class="cards" style="margin-top:14px">${up.length ? up.map(evCard).join('') : '<div class="empty"><b>Rien de prévu</b>Programme la prochaine : propose une ou plusieurs dates avec l’heure, choisis les invités, puis envoie-leur le lien par WhatsApp.</div>'}</div>
+    ${replyBoxHtml(false)}
+    ${past.length ? `<details class="card" style="margin-top:14px"><summary><b>Fondues passées (${past.length})</b></summary><div class="cards" style="margin-top:10px">${past.map(evCard).join('')}</div></details>` : ''}`, {type:'agenda'});
+  $('#sheet').onclick = async e => {
+    if (e.target.closest('[data-close]')) return closeSheet();
+    if (e.target.id === 'agNew') return openEventEdit(null);
+    const b = e.target.closest('[data-ev]'); if (b) return openEvent(b.dataset.ev);
+    replyBoxClick(e);
+  };
+}
+
+/* fiche d’une fondue programmée */
+let evEditing = null;   // invité dont on saisit la réponse à la main
+function openEvent(id){
+  const e = A().events[id];
+  if (!e || e.deleted) { toast('Cette fondue a été supprimée.'); return openAgenda(); }
+  if (!sheetView || sheetView.type !== 'event' || sheetView.id !== id) evEditing = null;
+  const ss = slotsOf(e), inv = invitesOf(e), fx = fixedOf(e), mine = iAmIn(e), f = evFondue(e), multi = ss.length > 1;
+  const ansBtns = (sid, pid) => `<div class="yn ans" data-sid="${esc(sid)}" ${pid ? `data-pid="${esc(pid)}"` : ''}>${Object.entries(RSP).map(([k, r]) => `<button type="button" data-ans="${k}" class="${ansOf(e, pid || me(), sid) === k ? 'on' : ''}">${r.i} ${r.l}</button>`).join('')}</div>`;
+  const slotCard = s => {
+    const g = v => inv.filter(p => ansOf(e, p.key, s.key) === v), none = inv.filter(p => !ansOf(e, p.key, s.key));
+    const isFx = fx && fx.key === s.key;
+    return `<div class="card slot ${isFx ? 'fixed' : ''}">
+      <div class="slothead"><b>${isFx ? '📌 ' : ''}${esc(fmtSlot(s))}</b><span class="score">${g('oui').length} ✅</span></div>
+      ${mine && !evPast(e) ? `<p class="hint" style="margin:8px 0 0">${esc(cfg.name)}, tu viens ?</p>${ansBtns(s.key)}` : ''}
+      <div class="hint who3">${[['✅', g('oui')], ['🤔', g('peut')], ['❌', g('non')], ['⏳', none]].filter(([, l]) => l.length).map(([i, l]) => i + ' ' + l.map(p => esc(p.nom)).join(', ')).join('<br>')}</div>
+      ${!fx && multi ? `<div class="actions"><button class="btn ghost small" type="button" data-fix="${esc(s.key)}">📌 Retenir cette date</button></div>` : ''}
+    </div>`;
+  };
+  const sumOf = p => (fx ? [fx] : ss).map(s => { const a = ansOf(e, p.key, s.key); return a ? RSP[a].i : '⏳'; }).join(' ');
+  const cal = fx || (!multi && ss[0]);
+  openSheet(`
+    <div class="sheethead"><div><h2>${esc(evTitle(e))}</h2><div class="hint">Organisée par ${esc(e.byNom || '?')}</div></div><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
+    <div class="info" style="margin-top:10px">
+      ${e.lieu ? `<div class="wide"><small>Lieu</small><b>📍 ${esc(e.lieu)}</b></div>` : ''}
+      ${f ? `<div class="wide"><small>Fondue prévue</small><b><button class="linkbtn" type="button" data-openf="${esc(f.id)}">🧀 ${esc(f.nom || 'Sans nom')}</button></b></div>` : ''}
+      ${e.note ? `<div class="wide"><small>Note</small><span class="quote" style="margin:0">${esc(e.note)}</span></div>` : ''}
+    </div>
+    ${cal ? `<div class="card fixedbox" style="margin-top:12px"><div class="hint">${fx ? '📌 Date retenue' : '📅 Date'}</div><div class="big">${esc(fmtSlot(cal))}</div>
+      <div class="actions"><a class="btn" href="${esc(gcalUrl(calOf(e, cal)))}" target="_blank" rel="noopener">📅 Google Agenda</a><button class="btn ghost" type="button" data-ics="${esc(cal.key)}">Autre agenda</button></div>
+      ${fx ? `<div class="actions"><button class="btn ghost" type="button" id="evAnnounce">📣 Annoncer la date à tous</button><button class="btn ghost small" type="button" id="evUnfix">Rouvrir le vote</button></div>` : ''}</div>` : ''}
+    <h3>${multi && !fx ? '🗳 Dates proposées : qui peut venir ?' : '🙋 Qui vient ?'}</h3>
+    ${(fx ? [fx] : ss).map(slotCard).join('')}
+    ${fx && multi ? `<details class="card" style="margin-top:10px"><summary><b>Autres dates proposées (${ss.length - 1})</b></summary>${ss.filter(s => s.key !== fx.key).map(slotCard).join('')}</details>` : ''}
+    <h3>👥 Invités</h3>
+    <div class="card">${inv.map(p => `<div class="invrow"><span style="min-width:0"><b>${esc(p.nom)}</b>${p.org ? ' <small class="tag">organise</small>' : p.app ? ' <small class="tag">a l’app</small>' : ''}<br><span class="hint">${sumOf(p)}</span>${p.com ? `<br><span class="hint">💬 ${esc(p.com)}</span>` : ''}</span>
+        ${p.key !== me() ? `<span class="invbtns"><a class="btn ghost small" href="${esc(waUrl(inviteText(e, p), p.tel))}" target="_blank" rel="noopener" aria-label="Inviter ${esc(p.nom)} par WhatsApp">📨 Inviter</a>${!p.app ? `<button class="btn ghost small" type="button" data-edans="${esc(p.key)}" aria-label="Saisir la réponse de ${esc(p.nom)}">✏️</button>` : ''}</span>` : ''}</div>
+        ${evEditing === p.key ? `<div class="card join" style="margin:4px 0 8px"><p class="hint" style="margin:0">Réponse de ${esc(p.nom)} (reçue de vive voix ou par message) :</p>${(fx ? [fx] : ss).map(s => `<div style="margin-top:8px"><b>${esc(fmtSlot(s, true))}</b>${ansBtns(s.key, p.key)}</div>`).join('')}</div>` : ''}`).join('')}</div>
+    <p class="hint">📨 Inviter : ouvre WhatsApp avec un message et un lien personnel. L’invité répond en 10 secondes, sans compte ; sa réponse revient par WhatsApp avec un lien à toucher pour l’inscrire ici. Ceux qui ont l’app peuvent aussi répondre directement dedans.</p>
+    <div class="actions"><button class="btn ghost" type="button" id="evShare">🔗 Partager à un groupe…</button><button class="btn ghost" type="button" id="evCopy">Copier l’invitation</button></div>
+    ${replyBoxHtml(false)}
+    <div class="actions"><button class="btn ghost" type="button" id="evEdit">✏️ Modifier</button><button class="btn danger" type="button" id="evDel">Supprimer</button></div>`, {type:'event', id});
+  $('#sheet').onclick = async ev => {
+    const t = ev.target;
+    if (t.closest('[data-close]')) return closeSheet();
+    const a = t.closest('[data-ans]');
+    if (a) { const box = a.closest('[data-sid]'); setAnswer(e, box.dataset.pid || me(), box.dataset.sid, a.dataset.ans); return openEvent(id); }
+    const fxb = t.closest('[data-fix]');
+    if (fxb) { e.fixe = {sid: fxb.dataset.fix, at: Date.now()}; agendaFile.changed(); toast('📌 Date retenue. Annonce-la aux invités.'); return openEvent(id); }
+    if (t.id === 'evUnfix') { e.fixe = {sid: null, at: Date.now()}; agendaFile.changed(); return openEvent(id); }
+    const ic = t.closest('[data-ics]'); if (ic) { const s = ss.find(x => x.key === ic.dataset.ics); if (s) saveIcs(calOf(e, s)); return; }
+    const ed = t.closest('[data-edans]'); if (ed) { evEditing = evEditing === ed.dataset.edans ? null : ed.dataset.edans; return openEvent(id); }
+    const of = t.closest('[data-openf]'); if (of) return openDetail(of.dataset.openf);
+    if (t.id === 'evAnnounce' || t.id === 'evShare') return shareText(inviteText(e, null));
+    if (t.id === 'evCopy') { try { await navigator.clipboard.writeText(inviteText(e, null)); toast('Invitation copiée'); } catch(err){ toast('La copie n’est pas permise ici : utilise Partager.'); } return; }
+    if (t.id === 'evEdit') return openEventEdit(id);
+    if (t.id === 'evDel') {
+      e.deleted = true; e.updatedAt = Date.now(); agendaFile.changed(); openAgenda();
+      toast('Fondue programmée supprimée', () => { e.deleted = false; e.updatedAt = Date.now(); agendaFile.changed(); openEvent(id); });
+      return;
+    }
+    replyBoxClick(ev);
+  };
+}
+
+/* créer / modifier une fondue programmée */
+function knownPeople(){
+  const m = new Map(people().map(p => [p.k, p.nom]));
+  Object.values(D().devices || {}).forEach(d => { const n = String(d.name || '').replace(/ \(Android\)$/, '').trim(); if (n && !m.has(slug(n))) m.set(slug(n), n); });
+  m.delete(me());
+  return [...m.entries()].map(([k, nom]) => ({k, nom})).sort((a,b) => keyOf(a.nom).localeCompare(keyOf(b.nom)));
+}
+function openEventEdit(id){
+  const src = id && A().events[id];
+  const d = src
+    ? {titre: src.titre || '', lieu: src.lieu || '', note: src.note || '', fondue: src.fondue || '', tel: src.tel || '',
+       slots: slotsOf(src).map(s => ({key: s.key, date: s.date, heure: s.heure || '19:00'})),
+       invites: invitesOf(src).filter(p => !p.org).map(p => ({key: p.key, nom: p.nom, tel: p.tel || '', app: !!p.app}))}
+    : {titre: 'Soirée fondue', lieu: '', note: '', fondue: '', tel: cfg.tel || '', slots: [{key: uid(), date: nextSat(), heure: '19:00'}], invites: []};
+  const known = knownPeople();
+  const fiches = alive().slice().sort((a,b) => keyOf(a.nom).localeCompare(keyOf(b.nom)));
+  const collect = () => {
+    const v = s => ($(s) || {}).value || '';
+    d.titre = v('#vT').trim(); d.lieu = v('#vL').trim(); d.note = v('#vN').trim(); d.fondue = v('#vF'); d.tel = v('#vW').trim();
+    document.querySelectorAll('#sheet .slotrow').forEach(r => { const s = d.slots[+r.dataset.i]; if (s) { s.date = r.querySelector('[data-k=date]').value; s.heure = r.querySelector('[data-k=heure]').value || '19:00'; } });
+    const guests = d.invites.filter(p => !p.app);
+    document.querySelectorAll('#sheet .guestrow').forEach(r => { const g = guests[+r.dataset.i]; if (g) { g.nom = r.querySelector('[data-k=nom]').value.trim(); g.tel = r.querySelector('[data-k=tel]').value.trim(); } });
+  };
+  const draw = () => {
+    const top = sheetOpen ? $('#sheet').scrollTop : 0, guests = d.invites.filter(p => !p.app);
+    openSheet(`
+      <div class="sheethead"><h2>${src ? 'Modifier la fondue' : 'Programmer une fondue'}</h2><button class="close" type="button" data-close aria-label="Fermer">✕</button></div>
+      <div class="field"><label for="vT">Titre</label><input id="vT" value="${esc(d.titre)}" placeholder="ex. Soirée fondue" autocapitalize="sentences"></div>
+      <div class="row2"><div class="field"><label for="vL">Lieu</label><input id="vL" value="${esc(d.lieu)}" placeholder="ex. chez Lionel" autocapitalize="sentences"></div>
+        <div class="field"><label for="vF">Fondue prévue</label><select id="vF"><option value="">— pas encore choisie —</option>${fiches.map(f => `<option value="${esc(f.id)}" ${f.id === d.fondue ? 'selected' : ''}>${esc(f.nom || 'Sans nom')}</option>`).join('')}</select></div></div>
+      <h3>📅 Date et heure</h3>
+      <p class="hint">Une seule date = invitation simple. Plusieurs dates = chaque invité coche celles qui lui vont, puis tu retiens la meilleure.</p>
+      ${d.slots.map((s, i) => `<div class="slotrow" data-i="${i}"><input type="date" data-k="date" value="${esc(s.date)}" aria-label="Date ${i+1}"><input type="time" data-k="heure" step="900" value="${esc(s.heure)}" aria-label="Heure ${i+1}">${d.slots.length > 1 ? `<button class="close small" type="button" data-rmslot="${i}" aria-label="Retirer cette date">✕</button>` : '<span></span>'}</div>`).join('')}
+      <div class="actions"><button class="btn ghost small" type="button" id="vAddSlot">＋ Proposer une autre date</button></div>
+      <h3>👥 Invités</h3>
+      ${known.length ? `<p class="hint">Qui a l’app (répond directement dedans) :</p><div class="chips light">${known.map(p => `<button class="chip" type="button" data-known="${esc(p.k)}" aria-pressed="${d.invites.some(x => x.key === p.k)}">${esc(p.nom)}</button>`).join('')}</div>` : ''}
+      <p class="hint">Autres invités : ils reçoivent un lien par WhatsApp et répondent sans compte ni app. Le numéro est optionnel (sinon tu choisis le contact dans WhatsApp).</p>
+      ${guests.map((g, i) => `<div class="guestrow" data-i="${i}"><input data-k="nom" value="${esc(g.nom)}" placeholder="Prénom" autocapitalize="words" aria-label="Prénom de l’invité"><input data-k="tel" type="tel" value="${esc(g.tel)}" placeholder="079… (optionnel)" aria-label="Numéro WhatsApp"><button class="close small" type="button" data-rmguest="${i}" aria-label="Retirer cet invité">✕</button></div>`).join('')}
+      <div class="actions"><button class="btn ghost small" type="button" id="vAddGuest">＋ Ajouter un invité</button></div>
+      <div class="field"><label for="vN">Mot pour les invités (optionnel)</label><textarea id="vN" rows="2" placeholder="ex. Prenez du pain !">${esc(d.note)}</textarea></div>
+      <div class="field"><label for="vW">Ton numéro WhatsApp (optionnel)</label><input id="vW" type="tel" value="${esc(d.tel)}" placeholder="ex. 079 123 45 67"></div>
+      <p class="hint">Si tu le mets, la réponse des invités arrive directement dans ta conversation WhatsApp avec eux.</p>
+      <div class="actions"><button class="btn" type="button" id="vSave">${src ? 'Enregistrer' : 'Programmer'}</button></div>`, {type:'event-edit', id});
+    $('#sheet').scrollTop = top;
+    $('#sheet').onclick = onClick;
+  };
+  const onClick = e => {
+    const t = e.target;
+    if (t.closest('[data-close]') && !t.closest('[data-rmslot],[data-rmguest]')) return src ? openEvent(id) : openAgenda();
+    if (t.id === 'vAddSlot') { collect(); const last = d.slots[d.slots.length - 1] || {}; d.slots.push({key: uid(), date: last.date || nextSat(), heure: last.heure || '19:00'}); draw(); return; }
+    const rs = t.closest('[data-rmslot]'); if (rs) { collect(); d.slots.splice(+rs.dataset.rmslot, 1); draw(); return; }
+    if (t.id === 'vAddGuest') { collect(); d.invites.push({key: '', nom: '', tel: '', app: false}); draw(); const rows = document.querySelectorAll('#sheet .guestrow [data-k=nom]'); if (rows.length) rows[rows.length - 1].focus(); return; }
+    const rg = t.closest('[data-rmguest]'); if (rg) { collect(); const g = d.invites.filter(p => !p.app)[+rg.dataset.rmguest]; d.invites = d.invites.filter(p => p !== g); draw(); return; }
+    const kn = t.closest('[data-known]'); if (kn) { collect(); const k = kn.dataset.known, i = d.invites.findIndex(p => p.key === k); if (i >= 0) d.invites.splice(i, 1); else d.invites.push({key: k, nom: (known.find(p => p.k === k) || {}).nom || k, tel: '', app: true}); draw(); return; }
+    if (t.id === 'vSave') {
+      collect();
+      const slots = d.slots.filter(s => s.date);
+      if (!slots.length) { toast('Choisis au moins une date.'); return; }
+      const now = Date.now(), eid = id || uid();
+      const e2 = src || {id: eid, createdAt: now, by: me(), byNom: cfg.name, slots: {}, invites: {}, reponses: {}};
+      Object.assign(e2, {titre: d.titre || 'Soirée fondue', lieu: d.lieu, note: d.note, fondue: d.fondue, tel: d.tel, updatedAt: now});
+      e2.slots = {...(e2.slots || {})}; e2.invites = {...(e2.invites || {})};
+      const keepS = new Set();
+      slots.forEach(s => { keepS.add(s.key); const c = e2.slots[s.key]; if (!c || c.del || c.date !== s.date || (c.heure || '19:00') !== s.heure) e2.slots[s.key] = {date: s.date, heure: s.heure, at: now}; });
+      Object.keys(e2.slots).forEach(k => { if (!keepS.has(k) && !e2.slots[k].del) e2.slots[k] = {...e2.slots[k], del: true, at: now}; });
+      if (e2.fixe && e2.fixe.sid && !keepS.has(e2.fixe.sid)) e2.fixe = {sid: null, at: now};
+      if (!src) e2.invites[me()] = {nom: cfg.name, org: true, app: true, at: now};
+      const keepI = new Set(Object.entries(e2.invites).filter(([, p]) => p.org).map(([k]) => k));
+      d.invites.filter(p => p.nom).forEach(p => {
+        let k = p.key;
+        if (!k) { const b = slug(p.nom); k = b; let n = 2; while (keepI.has(k) || (e2.invites[k] && !e2.invites[k].del)) k = b + '-' + n++; }
+        keepI.add(k);
+        const c = e2.invites[k];
+        if (!c || c.del || c.nom !== p.nom || (c.tel || '') !== p.tel || !!c.app !== p.app) e2.invites[k] = {...(c && !c.del ? c : {}), nom: p.nom, tel: p.tel, app: p.app, at: now};
+      });
+      Object.keys(e2.invites).forEach(k => { if (!keepI.has(k) && !e2.invites[k].del) e2.invites[k] = {...e2.invites[k], del: true, at: now}; });
+      A().events = A().events || {}; A().events[eid] = e2;
+      if (d.tel !== (cfg.tel || '')) { cfg.tel = d.tel; saveCfg(); }
+      agendaFile.changed();
+      openEvent(eid);
+      toast(src ? 'Enregistré' : '✅ Fondue programmée. Envoie maintenant l’invitation avec « 📨 Inviter ».');
+    }
+  };
+  draw();
+}
+
+/* page d’invitation publique (#rdv=…) : fonctionne sans l’app ni accès aux fiches */
+function showRdv(p){
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('fd-rdv-' + p.i) || '{}') || {}; } catch(e){}
+  const ans = {...(saved.r || {})}; let nom = saved.n || p.q || '', com = saved.c || '';
+  const el = $('#rdv');
+  $('#setup').hidden = true; $('#app').hidden = true; el.hidden = false;
+  const fixed = !!p.x, multi = p.s.length > 1;
+  const draw = () => {
+    el.innerHTML = `<h1>🫕 ${esc(p.t || 'Soirée fondue')}</h1>
+      <p class="hint" style="margin-top:4px">${p.o ? '<b>' + esc(p.o) + '</b> t’invite' : 'Invitation'}${p.l ? ' · 📍 ' + esc(p.l) : ''}</p>
+      ${p.f ? `<p style="margin:6px 0 0">🧀 ${esc(p.f)}</p>` : ''}${p.n ? `<p class="quote">📝 ${esc(p.n)}</p>` : ''}
+      <div class="card"><div class="field" style="margin-top:0"><label for="rvName">Ton prénom</label><input id="rvName" value="${esc(nom)}" placeholder="ex. Marc" autocapitalize="words"></div></div>
+      <h3 style="margin:18px 0 0">${fixed ? '📌 C’est fixé : tu viens ?' : multi ? '🗳 Quelles dates te vont ?' : '📅 Tu viens ?'}</h3>
+      ${p.s.map(s => `<div class="card slot"><b>${esc(fmtSlot({date: s[1], heure: s[2]}))}</b>
+        <div class="yn ans" data-sid="${esc(s[0])}">${Object.entries(RSP).map(([k, r]) => `<button type="button" data-ans="${k}" class="${ans[s[0]] === k ? 'on' : ''}">${r.i} ${r.l}</button>`).join('')}</div>
+        ${fixed || !multi ? `<div class="actions"><a class="btn ghost small" href="${esc(gcalUrl(calOfRdv(p, s)))}" target="_blank" rel="noopener">📅 Google Agenda</a><button class="btn ghost small" type="button" data-ics="${esc(s[0])}">Autre agenda</button></div>` : ''}</div>`).join('')}
+      <div class="card"><div class="field" style="margin-top:0"><label for="rvCom">Un mot (optionnel)</label><input id="rvCom" value="${esc(com)}" placeholder="ex. J’apporte le vin" autocapitalize="sentences"></div></div>
+      <p id="rvMsg" class="hint" role="status" style="color:var(--warn)"></p>
+      <div class="actions"><button class="btn" type="button" id="rvSend" style="width:100%">📨 Envoyer ma réponse${p.o ? ' à ' + esc(p.o) : ''} par WhatsApp</button></div>
+      ${navigator.share ? '<div class="actions"><button class="btn ghost" type="button" id="rvOther">Envoyer autrement (SMS, mail…)</button></div>' : ''}
+      ${saved.sent ? `<p class="hint">✅ Réponse déjà envoyée le ${esc(new Date(saved.sent).toLocaleDateString('fr-CH'))}. Tu peux la changer et la renvoyer.</p>` : ''}
+      <p class="hint">Pas besoin de compte ni d’app : ta réponse part dans un message${p.o ? ' à ' + esc(p.o) : ''}.</p>
+      ${cfg.token ? '<div class="actions"><button class="btn ghost" type="button" id="rvBack">← Retour à mes fondues</button></div>' : ''}
+      <p class="ver">Nos fondues · version ${APP_VERSION}</p>`;
+  };
+  const read = () => { const n = $('#rvName'), c = $('#rvCom'); if (n) nom = n.value.trim(); if (c) com = c.value.trim(); };
+  const message = () => {
+    const L = p.s.map(s => (ans[s[0]] ? RSP[ans[s[0]]].i : '⏳') + ' ' + fmtSlot({date: s[1], heure: s[2]}) + (ans[s[0]] ? ' : ' + RSP[ans[s[0]]].l.toLowerCase() : ''));
+    return `🫕 Réponse de ${nom} pour « ${p.t || 'Soirée fondue'} » :\n${L.join('\n')}${com ? '\n💬 ' + com : ''}\n\n${p.o ? p.o + ', t' : 'T'}ouche ce lien pour l’inscrire dans l’app Nos fondues :\n${replyLink(p, nom, ans, com)}`;
+  };
+  draw();
+  el.onclick = async e => {
+    const t = e.target;
+    const a = t.closest('[data-ans]');
+    if (a) { read(); const sid = a.closest('[data-sid]').dataset.sid; ans[sid] = ans[sid] === a.dataset.ans ? undefined : a.dataset.ans; if (!ans[sid]) delete ans[sid]; draw(); return; }
+    const ic = t.closest('[data-ics]'); if (ic) { const s = p.s.find(x => x[0] === ic.dataset.ics); if (s) saveIcs(calOfRdv(p, s)); return; }
+    if (t.id === 'rvBack') { el.hidden = true; $('#app').hidden = false; render(); return; }
+    if (t.id === 'rvSend' || t.id === 'rvOther') {
+      read();
+      if (!nom) { $('#rvMsg').textContent = 'Indique ton prénom.'; $('#rvName').focus(); return; }
+      if (!Object.keys(ans).length) { $('#rvMsg').textContent = multi ? 'Touche Oui, Peut-être ou Non pour au moins une date.' : 'Touche Oui, Peut-être ou Non.'; return; }
+      const msg = message();
+      try { localStorage.setItem('fd-rdv-' + p.i, JSON.stringify({n: nom, c: com, r: ans, sent: Date.now()})); } catch(err){}
+      if (t.id === 'rvOther') { try { await navigator.share({text: msg}); } catch(err){} }
+      else window.open(waUrl(msg, p.w), '_blank');
+      saved = {sent: Date.now()}; draw();
+    }
+  };
+}
+
+/* liens ouverts dans l’app (#rdv= d’une invitation, #rep= d’une réponse) */
+const LINK = location.hash;
+const RDV = parseRdv(LINK), REP = /#rep=/.test(LINK) ? LINK : '';
+async function handleLinks(){
+  if (!RDV && !REP) return;
+  try { history.replaceState(history.state, '', location.pathname + location.search); } catch(e){}
+  await agendaFile.load(); await agendaFile.pull();
+  if (REP) {
+    const r = applyReplies(REP);
+    if (r.n) { openEvent(r.last); toast('Réponse enregistrée ✅'); }
+    else toast(r.unknown ? 'Cette réponse concerne une fondue supprimée ou pas encore reçue.' : 'Ce lien de réponse est incomplet.');
+    return;
+  }
+  const e = A().events[RDV.i];
+  if (e && !e.deleted) openEvent(e.id); else showRdv(RDV);
 }
 
 /* ---------- Invitation ---------- */
@@ -2670,6 +3091,8 @@ $('#q').oninput = e => { state.q = e.target.value; render(); };
 $('#addBtn').onclick = () => openEdit(null);
 $('#openSettings').onclick = openSettings;
 $('#openStats').onclick = openStats;
+$('#openAgenda').onclick = openAgenda;
+$('#agendaBar').onclick = e => { const b = e.target.closest('[data-ev]'); if (b) openEvent(b.dataset.ev); };
 $('#status').onclick = () => { if (state.status === 'auth') showSetup(true); else { FILES.forEach(f => f.etag = null); pullAll(); toast({ok:'Tout est synchronisé', saving:'Envoi en cours…', offline:'Hors ligne : tout est gardé sur le téléphone'}[state.status] || 'Connexion…'); } };
 $('#toastUndo').onclick = () => { if (undoFn) undoFn(); undoFn = null; $('#toast').hidden = true; };
 $('#scrim').onclick = e => { if (e.target.id === 'scrim') closeSheet(); };
@@ -2695,8 +3118,8 @@ $('#ver').textContent = 'Nos fondues · version ' + APP_VERSION;
 document.querySelectorAll('[data-ver]').forEach(e => { e.textContent = 'v' + APP_VERSION; e.title = 'Version de l’app'; });
 IDB.get(PENDING_KEY).then(l => { pendingCount = (l||[]).length; }).catch(() => {});
 dataFile.load().then(() => {
-  if (!cfg.token) showSetup(false);
-  else { $('#app').hidden = false; render(); pullAll(); startPolling(); }
+  if (!cfg.token) { if (RDV) showRdv(RDV); else { showSetup(false); if (REP) $('#suMsg').textContent = 'Ce lien enregistre la réponse d’un invité : ouvre-le sur le téléphone où l’app « Nos fondues » est déjà reliée.'; } }
+  else { $('#app').hidden = false; render(); handleLinks(); pullAll(); startPolling(); }
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 // Version web : se met à jour seule quand une nouvelle version est publiée
