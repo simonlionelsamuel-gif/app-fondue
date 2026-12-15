@@ -153,8 +153,9 @@ html.edge .scrim{top:var(--top-inset);bottom:var(--bottom-inset)}
 .quote{white-space:pre-wrap;margin:8px 0 0;font-weight:600}
 .viewer{position:fixed;inset:0;z-index:30;background:#000;display:flex;align-items:center;justify-content:center}
 .viewer img{max-width:100%;max-height:100%}
-.viewer button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px}
-html.edge .viewer button{top:calc(var(--top-inset) + 12px)}
+.viewer .iconbtn{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px}
+.viewer .viewact{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap}
+html.edge .viewer .iconbtn{top:calc(var(--top-inset) + 12px)}
 
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;background:var(--ink);color:#fff;border-radius:14px;padding:10px 14px;font-weight:700;display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px)}
 html.edge .toast{bottom:calc(var(--bottom-inset) + 84px)}
@@ -297,7 +298,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
 const chf = n => n == null ? '—' : 'CHF ' + n.toFixed(2);
 
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.7.1';
 const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 /* ---------- Configuration GitHub ---------- */
 const GH = { owner:'simonlionelsamuel-gif', repo:'app-fondue-data', branch:'main' };
@@ -832,10 +833,11 @@ function refreshSheet(){
   const top = $('#sheet').scrollTop; const v = sheetView; if (v.type === 'stats') openStats(); else if (v.type === 'agenda') openAgenda(); else if (v.type === 'event') openEvent(v.id); else openDetail(v.id, v.deg); $('#sheet').scrollTop = top;
 }
 let viewerOpen = false;
-function openViewer(url){
+function openViewer(url, action){
   const v = document.createElement('div'); v.className = 'viewer'; v.id = 'viewer';
-  v.innerHTML = `<img alt="Photo"><button class="iconbtn" type="button" aria-label="Fermer">✕</button>`;
-  v.querySelector('img').src = url; v.onclick = closeViewer; document.body.appendChild(v); viewerOpen = true;
+  v.innerHTML = `<img alt="Photo"><button class="iconbtn" type="button" aria-label="Fermer">✕</button>${action ? '<button class="btn viewact" type="button"></button>' : ''}`;
+  v.querySelector('img').src = url; v.onclick = closeViewer;
+  if (action) { const b = v.querySelector('.viewact'); b.textContent = action.label; b.onclick = e => { e.stopPropagation(); closeViewer(); action.run(); }; } document.body.appendChild(v); viewerOpen = true;
   try { history.pushState({viewer:1}, ''); } catch(e){}
 }
 function closeViewer(fromBack){ const v = $('#viewer'); if (!v) return; v.remove(); viewerOpen = false; if (fromBack !== true && history.state && history.state.viewer) { ignorePop = true; history.back(); } }
@@ -893,11 +895,22 @@ Règles :
   eau-de-vie = marque et origine (ex. « Kirsch de Zoug, Etter ») ; sinon null.
 - N'invente rien : mets null pour ce qui n'est pas lisible.`;
 function toCanvas(bmp, max=1600){ const s = Math.min(1, max / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width*s); c.height = Math.round(bmp.height*s); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); return c; }
-async function aiReadLabel(bmp){
+// une seule demande à Gemini à la fois : plusieurs photos d'affilée ne dépassent plus le quota gratuit par minute
+let aiQueue = Promise.resolve();
+function aiReadLabel(bmp){
+  const run = aiQueue.then(() => aiReadLabelNow(bmp));
+  aiQueue = run.catch(() => {});
+  return run;
+}
+async function aiReadLabelNow(bmp){
   const key = aiKey(); if (!key) return null;
   const img = toCanvas(bmp).toDataURL('image/jpeg', 0.85).split(',')[1];
   let lastErr = null;
-  for (const [model, extra] of AI_MODELS) {
+  const tries = AI_MODELS.flatMap(m => [m, m]);
+  for (let i = 0; i < tries.length; i++) {
+    const [model, extra] = tries[i];
+    // même modèle une 2e fois seulement si Gemini était surchargé (429/500/503), après une pause
+    if (i % 2 === 1) { if (!lastErr || !lastErr.retry) continue; await new Promise(r => setTimeout(r, lastErr.status === 429 ? 8000 : 3000)); }
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', signal: ctl.signal,
@@ -908,6 +921,7 @@ async function aiReadLabel(bmp){
         const body = await res.text().catch(() => '');
         if (/API_KEY_INVALID|API key not valid/i.test(body) || res.status === 401 || res.status === 403) throw new Error('la clé Gemini est refusée : vérifie-la dans ⚙ Réglages');
         lastErr = new Error(res.status === 429 ? 'quota gratuit de Gemini atteint pour le moment, réessaie dans une minute' : 'Gemini indisponible (' + res.status + ')');
+        lastErr.status = res.status; lastErr.retry = [429, 500, 503].includes(res.status) && i % 2 === 0;
         continue;
       }
       const data = await res.json();
@@ -916,7 +930,7 @@ async function aiReadLabel(bmp){
     } catch (e) {
       if (e.name === 'AbortError') { lastErr = new Error('Gemini ne répond pas (réseau trop lent ?)'); break; }
       if (e instanceof TypeError) { lastErr = new Error('pas de connexion internet'); break; }
-      if (e instanceof SyntaxError) { lastErr = new Error('réponse illisible de Gemini'); continue; }
+      if (e instanceof SyntaxError) { lastErr = new Error('réponse illisible de Gemini'); lastErr.retry = i % 2 === 0; continue; }
       lastErr = e; break;
     }
     finally { clearTimeout(t); }
@@ -1098,6 +1112,26 @@ function openDetail(id, degSel){
   const cur = () => (D().fondues[id].degustations || {})[dk];
   const saveDeg = patch => { const d = cur(); if (!d || d.who !== me()) return; Object.assign(d, patch, {nom: cfg.name, at: Date.now()}); dataFile.changed(); };
   const redraw = () => { const top = sh.scrollTop; openDetail(id, dk); $('#sheet').scrollTop = top; };
+  // le liquide reconnu va dans MA fiche de dégustation (celle affichée si c'est la mienne, sinon une nouvelle)
+  let liqDeg = null;
+  const addLiquid = (c, liquide) => {
+    let t = c.degustations && c.degustations[liqDeg || dk];
+    if (!t || t.who !== me() || t.del) { liqDeg = myTasting(c); t = c.degustations[liqDeg]; } else liqDeg = liqDeg || dk;
+    t.liquides = appendItem(t.liquides, liquideText(liquide)); t.at = Date.now(); t.nom = cfg.name;
+  };
+  const noLiquidMsg = r => r.err ? '⚠ Gemini n’a pas pu lire la photo (' + r.err + '). La photo est gardée : ouvre-la et touche « 🍷 Lire le liquide » pour réessayer.' : 'Aucune boisson reconnue sur cette photo : écris le liquide à la main.';
+  const readLiquidFrom = async path => {
+    if (!aiKey()) return toast('Pour lire les photos, ajoute une clé Gemini gratuite dans ⚙ Réglages.');
+    toast('⏳ Gemini lit le liquide sur la photo…');
+    try {
+      const u = await photoURL(path); if (!u) throw new Error('photo');
+      const r = await analyzePhoto(await (await fetch(u)).blob()), c = D().fondues[id];
+      if (!r.liquide) return toast(noLiquidMsg(r));
+      addLiquid(c, r.liquide); dataFile.changed();
+      const top = sh.scrollTop; openDetail(id, liqDeg); $('#sheet').scrollTop = top; liqDeg = null;
+      toast(r.msg + ' Ajouté à ta dégustation.');
+    } catch(err) { toast('Cette photo n’a pas pu être relue.'); }
+  };
   const showProf = () => { const el = $('#dProf'); if (el) el.textContent = 'Profil : ' + profLabel(profKey({liquides: $('#dLiq').value, ajouts: $('#dAjo').value})); };
   sh.onclick = async e => {
     if (e.target.closest('[data-close]') && !e.target.closest('[data-delach]')) return closeSheet();
@@ -1145,7 +1179,7 @@ function openDetail(id, degSel){
     const cv = e.target.closest('[data-cover]');
     if (cv) { const c = D().fondues[id]; c.cover = {path: cv.dataset.cover, at: Date.now(), by: cfg.name}; c.updatedAt = Date.now(); dataFile.changed(); toast('⭐ Photo principale changée'); const top = sh.scrollTop; openDetail(id); $('#sheet').scrollTop = top; return; }
     const v = e.target.closest('[data-view]');
-    if (v) { const u = await photoURL(v.dataset.view); if (u) openViewer(u); return; }
+    if (v) { const path = v.dataset.view, u = await photoURL(path); if (u) openViewer(u, {label: '🍷 Lire le liquide sur cette photo', run: () => readLiquidFrom(path)}); return; }
     if (e.target.closest('[data-edit]')) return openEdit(id);
     if (e.target.closest('[data-delete]')) {
       const c = D().fondues[id]; c.deleted = true; c.updatedAt = Date.now(); dataFile.changed(); closeSheet();
@@ -1174,25 +1208,20 @@ function openDetail(id, degSel){
     if (e.target.id === 'dPhotos' || e.target.id === 'dGal' || e.target.id === 'dLiqPh') {
       const forceLiq = e.target.id === 'dLiqPh';
       const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
-      let msgs = [], tk = null;
+      let msgs = []; liqDeg = null;
       for (const file of files) {
         toast(aiKey() ? '⏳ Photo ajoutée, analyse par Gemini…' : 'Ajout de la photo…');
         try { const path = await addPhoto(file, id); const c = D().fondues[id]; c.photos = c.photos || {}; c.photos[path] = {at: Date.now(), by: cfg.name, liquide: forceLiq || undefined}; dataFile.changed(); }
         catch(err) { toast('Cette image n’a pas pu être lue.'); continue; }
         try {
           const r = await analyzePhoto(file), c = D().fondues[id];
-          if (r.liquide) {
-            // le liquide va dans MA fiche de dégustation (créée si besoin)
-            let t = c.degustations && c.degustations[tk || dk];
-            if (!t || t.who !== me()) { tk = myTasting(c); t = c.degustations[tk]; } else tk = tk || dk;
-            t.liquides = appendItem(t.liquides, liquideText(r.liquide)); t.at = Date.now(); t.nom = cfg.name;
-            msgs.push(r.msg);
-          } else if (forceLiq) msgs.push('Aucune boisson reconnue sur cette photo : écris le liquide à la main.');
+          if (r.liquide) { addLiquid(c, r.liquide); msgs.push(r.msg); }
+          else if (forceLiq) msgs.push(noLiquidMsg(r));
           else { const done = fillFondue(c, r.fields); msgs.push(done.length ? '✅ Lu sur la photo : ' + done.join(', ') + '.' : r.msg); }
           dataFile.changed();
         } catch(err) { msgs.push('Photo ajoutée, mais elle n’a pas pu être analysée.'); }
       }
-      const top = sh.scrollTop; openDetail(id, tk || dk); $('#sheet').scrollTop = top;
+      const top = sh.scrollTop; openDetail(id, liqDeg || dk); $('#sheet').scrollTop = top; liqDeg = null;
       if (msgs.length) toast(msgs.join(' '));
     }
   };
@@ -1264,7 +1293,9 @@ function openEdit(id){
     const el = $('#' + id); if (!el || v == null || v === '' || el.value.trim()) return;
     el.value = String(v); el.classList.add('aifill'); filled.add(FIELD_LABELS[id]);
   };
-  let busy = 0;
+  // messages gardés tant que d'autres photos sont en cours d'analyse (sinon ceux des premières photos se perdaient)
+  let busy = 0, msgs = [], filled = new Set(), errs = new Set();
+  const liqPhotos = new Set();
   sh.onchange = async e => {
     if (!['eCam', 'eScan', 'ePhotos', 'eLiqPh'].includes(e.target.id)) return;
     const forceLiq = e.target.id === 'eLiqPh';
@@ -1273,13 +1304,12 @@ function openEdit(id){
     busy += files.length;
     $('#eScanMsg').textContent = aiKey() ? `⏳ Gemini lit ${busy > 1 ? busy + ' photos' : 'la photo'}…` : '⏳ Lecture du code-barres…';
     $('#eScanMsg').className = 'hint scanmsg busy';
-    const msgs = [], filled = new Set(), errs = new Set();
     await Promise.all(files.map(async file => {
-      try { const path = await addPhoto(file, fid); newPhotos.push(path); addPreview(path); } catch(err) { errs.add('cette image n’a pas pu être ouverte'); return; }
+      try { const path = await addPhoto(file, fid); newPhotos.push(path); addPreview(path); if (forceLiq) liqPhotos.add(path); } catch(err) { errs.add('cette image n’a pas pu être ouverte'); return; }
       try {
         const {fields, liquide, msg, err} = await analyzePhoto(file);
+        if (forceLiq && !liquide) { msgs.push(err ? '⚠ Le liquide n’a pas pu être lu (' + err + '). Une fois la fiche créée, ouvre la photo de la bouteille et touche « 🍷 Lire le liquide » pour réessayer.' : 'Aucune boisson reconnue sur cette photo : écris le liquide à la main.'); return; }
         if (err) errs.add(err);
-        if (forceLiq && !liquide) { msgs.push('Aucune boisson reconnue sur cette photo : écris le liquide à la main.'); return; }
         if (liquide) { const el = $('#eLiq'); if (el) { el.value = appendItem(el.value, liquideText(liquide)); el.classList.add('aifill'); filled.add('liquides'); } msgs.push(msg); return; }
         fillEl('eNom', fields.nom, filled); fillEl('eMarque', fields.marque, filled); fillEl('ePoids', num(fields.poids_g), filled); fillEl('ePort', parseInt(fields.portions) || null, filled);
         fillEl('ePrix', num(fields.prix_chf), filled); fillEl('eMag', fields.magasin, filled); fillEl('eLiq', fields.liquides, filled); fillEl('eAjo', fields.ajouts, filled);
@@ -1299,6 +1329,7 @@ function openEdit(id){
     if (errs.size) t = (t ? t + ' ' : '') + '⚠ ' + [...errs].join(' ; ').replace(/^./, c => c.toUpperCase()) + '.';
     if (!$('#eNom').value.trim() || !$('#ePrix').value.trim()) t += ' 📸 Une autre photo (dos de l’emballage, étiquette de prix, ticket) peut compléter le reste.';
     m.textContent = t.trim(); m.className = 'hint scanmsg' + (errs.size && !filled.size ? ' bad' : filled.size ? ' ok' : '');
+    msgs = []; filled = new Set(); errs = new Set();
   };
   sh.addEventListener('input', e => e.target.classList.remove('aifill'));
   $('#eForm').onsubmit = e => {
@@ -1321,7 +1352,7 @@ function openEdit(id){
       const com = $('#eCom').value.trim(); if (com) cur.degustations[deg].commentaire = com;
     }
     cur.photos = cur.photos || {};
-    newPhotos.forEach((p, i) => cur.photos[p] = {at: now + i, by: cfg.name});
+    newPhotos.forEach((p, i) => cur.photos[p] = {at: now + i, by: cfg.name, liquide: liqPhotos.has(p) || undefined});
     removed.forEach(p => { cur.photos[p] = {...(cur.photos[p]||{}), del: true, at: now}; });
     D().fondues[fid] = cur; dataFile.changed();
     toast(isNew ? (Object.values(rating).some(v => v != null) ? 'Fiche créée avec ta note' : 'Fiche créée : donne ta note juste en dessous') : 'Fiche enregistrée');
